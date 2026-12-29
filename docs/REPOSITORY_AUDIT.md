@@ -2,7 +2,7 @@
 
 Sources were fetched at pinned commits without hooks, submodules, LFS files or symlinks, and nothing was installed or run.
 Scanners: Bandit, Semgrep (security-audit, secrets), Gitleaks 8.30.1, OSV-Scanner 2.7.1, plus pattern search and reading flagged lines.
-**A clean scan is not proof of safety.** No evidence of malware was found in the eight sources reviewed.
+**A clean scan is not proof of safety.** No evidence of malware was found in the nine sources reviewed.
 
 | Repository | Commit | License | Finding | Decision |
 |---|---|---|---|---|
@@ -13,6 +13,8 @@ Scanners: Bandit, Semgrep (security-audit, secrets), Gitleaks 8.30.1, OSV-Scanne
 | pmxt-dev/pmxt | 4a367d8 | MIT | One `eval` that is a module-import workaround. Starts a local server process and contacts api.pmxt.dev. Secret hits are in documentation files and were not individually confirmed. 305 known vulnerabilities in 33 packages. | Not used. |
 | microsoft/RD-Agent | 484776c | MIT | Runs generated code through a shell by design. Hard-coded demo key in its web UI. 1,086 known vulnerabilities in 54 packages. | Not used. |
 | 51bodila/quant-trading-math | 19e5237 | MIT | No findings. | Not needed. |
+| Tiffnyz/market-pulse-ai | cb4f40d | None stated | Read in full (about 26 KB). No sign of malware, Gitleaks clean, Bandit and Semgrep not run. Unpinned packages, unescaped headlines in its page, needs a NewsAPI key. Never tests its BUY/SELL signals. | Not used. Our own version of the idea is `kalshiquant/news.py`. |
+| ProsusAI/finbert (model) | 0bc2ac1 | CC BY-NC-SA 4.0 (non-commercial) | Offers `model.safetensors`, which holds only numbers, next to pickle files, which can run code. | Safetensors file only, at this commit, in a separate environment. |
 | janestreet/agent_skills | 45a7e47 | MIT | No findings. One skill file. | Not imported. |
 
 Not reviewed here: NautilusTrader (metadata only), Vibe-Trading (metadata only; the supplied notes report a critical advisory),

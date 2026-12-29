@@ -1,6 +1,9 @@
 {
   "permissions": {
-    "deny": ["Read(./viet.txt)"]
+    "deny": [
+      "Read(./viet.txt)",
+      "Read(~/.kalshi-private/**)"
+    ]
   },
   "hooks": {
     "PreCompact": [

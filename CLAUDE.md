@@ -3,7 +3,7 @@
 Research and paper trading only. There is no order-placing code, and `tests/test_core.py` fails if any is added.
 
 ## Rules
-- Never read, print, copy or commit `viet.txt` or any other key file. Nothing here needs credentials.
+- Never read, print, copy or commit `viet.txt` (moved to `~/.kalshi-private/`) or any other key file. Nothing here needs credentials.
 - Live trading needs the user's explicit approval and a separate security review.
 - Never run or import code from the audited third-party repositories, and never load their pickle or joblib files.
 - The held-out weeks (2026 week 10 on) have a single scoring run. Do not tune against them. New ideas need new data.

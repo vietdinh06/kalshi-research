@@ -6,6 +6,7 @@ The main agent plans, hands out work, checks results, commits, pushes and talks 
 |---|---|---|
 | trade-verdict | Says whether a trade is good, unproven or bad, and alerts on good ones | `kalshiquant/verdict.py`, `tests/test_verdict.py`, `data/state/verdicts.json`, `data/live/verdicts.jsonl` |
 | dashboard | The website | `web/`, `kalshiquant/server.py`, `tests/test_server.py` |
+| news-signals | News watchlist, sentiment and its test | `kalshiquant/news.py`, `tests/test_news.py`, `docs/experiments/news.md`, `data/news/`, `data/watchlist.json`, `data/state/news.json` |
 | market-research | Tests one new market family at a time | its own `kalshiquant/<market>.py`, `tests/test_<market>.py`, `reports/<market>.json`, `data/<market>/` and `docs/experiments/<market>.md` |
 | security-reviewer | Looks for security problems, reports only | `docs/SECURITY_REVIEW.md` |
 | results-auditor | Tries to prove a result or verdict wrong, reports only | nothing |
@@ -46,3 +47,13 @@ Website: `GET /api/check?ticker=&side=&price=` returns a row, or HTTP 400 `{erro
 - Testing more ideas makes a lucky pass more likely. Each new topic names one primary rule in advance, and passes only if the lower end of its 99% interval is above zero. Everything else is exploratory and cannot pass.
 - A pass also has to survive the results-auditor before any verdict may say good.
 - Check `git status` before committing, and commit only your own files by name (`git commit -m ... -- <files>`). If git reports a lock, wait and retry; never delete the lock.
+
+## News contract (between news-signals and dashboard)
+`data/state/news.json`: `{ts, headline, sources: [{name, ok, ts}], items: [item...], feed: [article...], test: {logged, since, text}}`
+- item: `name, group ("Crypto", "NFL", ...), why` (one phrase: why it is tracked)`, pinned, articles_24h, score` (-1 to 1, null if none)`, delta` (change against the previous period, null if too little news)`, signal ("more positive", "more negative", "steady", "too little news"), latest (article or null), history: [{ts, score, n}], markets: [ticker...]`
+- article: `title, url, source, ts` (published)`, seen` (when we first saw it)`, items: [name...], score, label ("positive", "neutral", "negative", or an event such as "injury: out")`
+
+Functions: `news.watch_add(name, aliases)`, `news.watch_remove(name)` (unpins it, or hides an automatic one), `news.watch_list()`. They raise `ValueError` with a plain message.
+Website: `GET /api/watchlist`, `POST /api/watchlist` with JSON `{action: "add" or "remove", name, aliases}`. `/api/state` gains `news`.
+
+News never says buy or sell, and never changes a verdict, until it passes its own test.

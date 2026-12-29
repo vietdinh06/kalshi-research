@@ -14,7 +14,8 @@ TEXT = ("portfolio", "kalshi-access", "private key-----", "private_key", "viet.t
 def problems(code):
     out = []
     for n in ast.walk(ast.parse(code)):
-        if isinstance(n, ast.Attribute) and n.attr in WRITES:
+        own_route = isinstance(n, ast.Attribute) and n.attr == "post" and isinstance(n.value, ast.Name) and n.value.id == "app"  # incoming, local website
+        if isinstance(n, ast.Attribute) and n.attr in WRITES and not own_route:
             out.append(n.attr)
         if isinstance(n, (ast.Import, ast.ImportFrom)):
             names = [a.name for a in n.names] if isinstance(n, ast.Import) else [n.module or ""] * (not n.level)

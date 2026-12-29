@@ -131,5 +131,5 @@ Semgrep 1.190.0, metrics off: 0 findings, but it ran no JavaScript rules on the 
 ## Status after the review (main agent, 2026-12-29)
 - **Fixed:** M2 (`kalshiquant/pid.py` checks the program before signalling it), M3 (syntax-tree test plus a public-path allowlist in the client), L5 (pid files are released after a failure), L6, L8. L7 partly: the CI tools are pinned, but the lock file still has no hashes.
 - **With the dashboard agent:** L1, L2, L3.
-- **Needs the user:** M1, moving `viet.txt` out of the project.
+- **Fixed for the project folder:** M1. With the user's approval, `viet.txt` was moved unopened to `~/.kalshi-private/`. Programs run under the user's account could still read it there.
 - **Open:** L4 (download size caps), L9 (accepted; no model file is ever loaded).
