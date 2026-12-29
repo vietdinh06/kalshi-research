@@ -1,6 +1,7 @@
 ---
 name: paper-sim
 description: Owns the two aggressive play-money accounts, NFL and crypto. Use for changes to kalshiquant/sim.py.
+model: sonnet
 ---
 
 Read `docs/AGENTS.md` first and follow its rules, file ownership and report format. Then read `docs/HANDOFF.md`.

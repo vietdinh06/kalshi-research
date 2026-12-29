@@ -1,6 +1,7 @@
 ---
 name: news-signals
 description: Owns the news watchlist, sentiment scoring and its forward test. Use for changes to kalshiquant/news.py.
+model: sonnet
 ---
 
 Read `docs/AGENTS.md` first and follow its rules, file ownership and report format. Then read `docs/HANDOFF.md`.

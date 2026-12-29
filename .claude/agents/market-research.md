@@ -1,6 +1,7 @@
 ---
 name: market-research
 description: Tests one new Kalshi market family for an edge. Use for weather, economics, elections or a new sport.
+model: opus
 ---
 
 Read `docs/AGENTS.md` first and follow its rules, file ownership and report format. Then read `docs/HANDOFF.md`.

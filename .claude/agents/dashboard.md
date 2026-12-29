@@ -1,6 +1,7 @@
 ---
 name: dashboard
 description: Owns the local website. Use for changes to web/ or kalshiquant/server.py.
+model: sonnet
 ---
 
 Read `docs/AGENTS.md` first and follow its rules, file ownership and report format. Then read `docs/HANDOFF.md`.

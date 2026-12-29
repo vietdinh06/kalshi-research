@@ -40,6 +40,10 @@ Read this first in a new or compacted chat. Update it at every milestone and bef
 - The 20 repositories in the user's list: both groups reviewed (`docs/repos/`), none used. Building our own scorecard, luck test and look-ahead check from their ideas.
 - `viet.txt` was moved unopened to `~/.kalshi-private/` with the user's approval. Never read it.
 
+## Claude Code tools (user request, 2026-12-29)
+- Installed for this project: RTK, Context Mode, Superpowers, Context7. ccusage runs on demand. Claude-Mem is held for the user's decision. Details: `docs/TOOLING_REVIEW.md`.
+- `resume_metrics.txt` is the user's private resume file. Git ignores it.
+
 ## Running in the background (started by Claude, approved by the user)
 - `kalshiquant.record`: order books to `data/live`. Stops itself at 5 GB or under 20 GB free. A `caffeinate -s` tied to it keeps the Mac awake on AC.
 - `kalshiquant.crypto_live run`: forward test of the frozen crypto formulas. Never trades.

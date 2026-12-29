@@ -2,7 +2,9 @@
   "permissions": {
     "deny": [
       "Read(./viet.txt)",
-      "Read(~/.kalshi-private/**)"
+      "Read(~/.kalshi-private/**)",
+      "Bash(*viet.txt*)",
+      "Bash(*.kalshi-private*)"
     ]
   },
   "hooks": {
