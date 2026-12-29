@@ -113,7 +113,7 @@ window opened (the strike, known at the open). About 4,360 windows each from 202
 | ETH | formula alone, over 4c | 466 | -$2,859 | -11.8% (-26.5% to +4.9%) | -19.5% | no |
 
 - No forecast beat the Kalshi midpoint. The formula alone was 3.5% (BTC) and 4.3% (ETH) worse on Brier score.
-- **Data fault found after scoring:** Coinbase history has a 128-minute gap from 2026-12-19 18:13 UTC and the backtest carried a stale price
+- **Data fault found after scoring:** Coinbase history has a 128-minute gap from 2026-12-19 16:05 to 18:13 UTC (first written as starting at 18:13; corrected the same day) and the backtest carried a stale price
   through it. The score above stands. After-the-fact check without the affected day: formula 0.3% (BTC) and 0.4% (ETH) worse than Kalshi,
   BTC rule +20.9% (-8.4% to +56.9%, 137 bets), ETH rule -8.7% (-25.1% to +8.1%). Neither would have passed.
 
@@ -157,3 +157,7 @@ Question: does a forecast from public weather-model data beat Kalshi after fees?
 
 - **Fix made before scoring:** the project's look-ahead check found that the step joining weather quotes to decision times crashed on the
   one-hour-later price. Fixed and tested on made-up quotes before any validation or final score. The plan is unchanged.
+
+## Crypto price levels, hourly and 5 PM: scored 2026-12-29, not passed
+Plan, amendments and full result: `docs/experiments/crypto_levels.md`. 174 held-out bets returned -3.0% (99% range -22.5% to +20.5%).
+Forecast error was level with Kalshi's (0.1% better, -0.9% to +1.1%). The rule bet far less often than planned, so a small edge cannot be ruled out.
