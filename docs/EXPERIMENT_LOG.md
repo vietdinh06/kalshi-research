@@ -68,3 +68,7 @@ Question: are Kalshi prices outside the NFL biased by enough to beat fees and th
 - **Pass rule:** lower end of the game-resampled return interval above zero, with the 5% error rate split across the 25 types
   (0.1% tail each side), and at least 100 test trades. The pooled result is reported with an ordinary 95% interval.
 - **Known limits:** seven weeks of data; displayed size unknown; types share games, so they are not independent.
+- **Amendment, before any test outcome was examined:** a data check on the fit period found that some types list a later expiry than
+  others for the same game (up to 3 h), so some "pre-game" quotes were in-play. The start is now taken from the game's earliest expiry.
+  Games whose winner settled under 1.5 h after that start are dropped, as the start must be wrong. College football is excluded because its
+  expiry does not identify kickoff. That leaves 22 types; the error rate is still split across 25.

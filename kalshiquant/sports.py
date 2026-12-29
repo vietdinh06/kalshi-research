@@ -18,11 +18,16 @@ PLAYER = re.compile(r"(PTS|REB|AST|3PT|GOAL)$")
 def sample():
     m = pd.read_parquet(MARKETS)
     m["exp"] = (pd.to_datetime(m.expected_expiration_time, format="ISO8601") - pd.Timestamp(0, tz="UTC")) // pd.Timedelta(seconds=1)
-    op = (pd.to_datetime(m.open_time, format="ISO8601") - pd.Timestamp(0, tz="UTC")) / pd.Timedelta(seconds=1)
-    m = m[op < m.exp - 4 * 3600].copy()
     m["y"] = pd.to_numeric(m.settlement_value_dollars, errors="coerce")
     m["league"] = m.series.str.extract(r"KX(NBA|NHL|NCAAMB|NCAAWB|NCAAF|EPL|UCL)")[0]
     m["game_id"] = m.league + "-" + m.event_ticker.str.split("-").str[1]
+    # Some types list a later expiry than others for the same game, so the earliest one marks the start (+3 h).
+    m["listed"], m["exp"] = m.exp, m.groupby("game_id").exp.transform("min")
+    ts = lambda c: (pd.to_datetime(m[c], format="ISO8601") - pd.Timestamp(0, tz="UTC")) / pd.Timedelta(seconds=1)
+    op, end = ts("open_time"), ts("close_time")
+    # A winner settled under 1.5 h after the assumed start means the start time is wrong: drop the whole game.
+    bad = set(m.game_id[m.series.str.endswith("GAME") & (end < m.exp - 1.5 * 3600)])
+    m = m[(op < m.exp - 4 * 3600) & (m.league != "NCAAF") & ~m.game_id.isin(bad)].copy()
     isp = m.series.str.contains(PLAYER)
     m["who"] = np.where(isp, m.yes_sub_title.str.split(":").str[0], "")
     m["h"] = [hashlib.sha256(t.encode()).hexdigest()[:12] for t in m.ticker]
@@ -32,7 +37,11 @@ def sample():
 
 
 def fetch():
-    m, api = sample(), Kalshi(8)
+    m, api, old = sample(), Kalshi(8), None
+    if QUOTES.exists():  # keep quotes that are already right for the current decision time
+        old = m[["ticker", "exp"]].merge(pd.read_parquet(QUOTES), on="ticker")
+        old = old[(old.end_ts <= old.exp - 4 * 3600) & (old.end_ts > old.exp - 5 * 3600)].drop(columns="exp")
+        m = m[~m.ticker.isin(old.ticker)]
     jobs = [(int(e), g.ticker.tolist()[i:i + 50]) for e, g in m.groupby("exp") for i in range(0, len(g), 50)]
     print(len(m), "contracts", len(jobs), "requests", flush=True)
 
@@ -52,12 +61,13 @@ def fetch():
             out += r
             if i % 200 == 199:
                 print(i + 1, "/", len(jobs), len(out), "quotes", round(time.time() - t0), "s", flush=True)
-    pd.DataFrame(out, columns="ticker end_ts bid ask last volume oi".split()).to_parquet(QUOTES)
+    pd.concat([old, pd.DataFrame(out, columns="ticker end_ts bid ask last volume oi".split())]).to_parquet(QUOTES)
     print("DONE", len(out), flush=True)
 
 
 def load():
     q = sample().merge(pd.read_parquet(QUOTES), on="ticker")
+    q = q[(q.end_ts <= q.exp - 4 * 3600) & (q.end_ts > q.exp - 10 * 3600)]
     q["spread"], q["mid"] = q.ask - q.bid, (q.bid + q.ask) / 2
     return q[(q.bid > 0) & (q.ask < 1) & (q.ask > q.bid) & (q.spread <= .10 + 1e-9) & q.y.notna()].reset_index(drop=True)
 
