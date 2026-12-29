@@ -51,3 +51,31 @@ required here, plus earlier ones to fit on.
 - Primary rule: 45 bets on 27 releases, -0.3% (99%: -19.0% to +16.2% by release). Brier score 0.1% better than Kalshi (-5.0% to +7.1%), which is nothing.
 - Forecast alone: 52% worse than Kalshi on Brier score, yet +29.6% on 78 bets (-37.1% to +116.9%). That mix is what luck looks like.
 - Nothing was changed after this. The final test runs as planned.
+
+## Final test, 2026-09-16 to 12-29, scored once on 2026-12-29: did not pass
+| Rule | Bets | Releases | Net | Return (99%, by release) | 99%, by week | One hour late | Error against Kalshi (99%) |
+|---|---|---|---|---|---|---|---|
+| **Price + forecast (primary)** | 76 | 59 | -$23 | -0.6% (-17.0% to +15.8%) | -16.7% to +13.0% | +1.1% | 1.8% worse (7.3% worse to 4.1% better) |
+| Forecast alone (exploratory) | 195 | 99 | -$5,831 | -57.0% (-75.2% to -34.1%) | -71.6% to -37.7% | -56.4% | 283% worse (440% to 178% worse) |
+| Recalibrated price (exploratory) | 71 | 64 | +$78 | +2.2% (-12.3% to +14.1%) | -11.0% to +11.6% | +1.1% | 2.0% better (1.8% worse to 7.2% better) |
+
+- 105 releases and 352 usable strikes. The primary rule also missed the 100-bet minimum. Best strike per release: -1.3% (-20.2% to +16.5%).
+- **Why, checked after scoring:** the forecast did not break. Its error on the AAA value was 1.02 cents, in line with earlier periods, and better than the
+  straight line (1.16). Kalshi was simply sharper: the value implied by its prices at 17:00 ET missed by about 0.24 cents, down from
+  0.50 in the fit period, against 0.94 for our forecast on the same 98 days. Traders seem to have a near-live view of station prices.
+- The forecast-alone profit in validation (+29.6%) turned into -57%. It was luck, as suspected.
+- Decision: no trades. Releases through 2026-12-29 are used up for this idea; `kalshiquant.economics final` refuses to run again.
+
+## Checks and limits
+- Every one of 4,951 daily contracts agrees with its published AAA value and strike. Forty weekly and 9 monthly values were compared with the daily ones: all agree
+  except the weekly for 2026-07-13 (3.876 against 3.872, unexplained; the daily value was used). Four values match AAA's own page.
+- Every AAA value used was settled on Kalshi before the decision. The project's look-ahead test covers this market and passes.
+- Median spread 24 hours before the close, strikes priced 5 to 95 cents, releases since 2026-11-23 only: weekly gas 2 cents (6 strikes), jobless claims 4 (26),
+  payrolls 1 (15), CPI types 1 (2 to 3 each), unemployment 1 (4), core PCE 3 (3). Too few near strikes for monthly gas and the Fed.
+- About 63% of chosen final-period strikes had no usable two-sided quote, so results cover contracts still in doubt at 17:00 ET.
+- Not checked: size on offer at the quoted price; whether UGA history from Yahoo was ever altered; other decision times; state gas markets.
+
+## When the other series could be tested
+At about 200 releases (100 to fit, 100 to score), which still only detects a large edge:
+jobless claims about mid-2029 (71 now, 52 a year); CPI about 2038 (66 now, 12 a year); payrolls about 2039; Fed decisions, at 8 a year, about 2047.
+For claims, dated ALFRED vintages work without a key and matched Kalshi's settled number on the two releases checked (2026-06-04 and 2026-11-05).
