@@ -1,0 +1,31 @@
+{
+  "permissions": {
+    "deny": ["Read(./viet.txt)"]
+  },
+  "hooks": {
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && .venv/bin/python -m kalshiquant.handoff save",
+            "timeout": 30,
+            "statusMessage": "Saving handoff"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && .venv/bin/python -m kalshiquant.handoff load",
+            "timeout": 30,
+            "statusMessage": "Loading handoff"
+          }
+        ]
+      }
+    ]
+  }
+}

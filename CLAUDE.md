@@ -16,3 +16,7 @@ Research and paper trading only. There is no order-placing code, and `tests/test
 - `.venv/bin/python -m kalshiquant.scan` one live scan and paper-account update
 - `.venv/bin/python -m kalshiquant.ingest`, `.dataset`, `.evaluate` rebuild the backtest in that order
 - `.venv/bin/python -m kalshiquant.log "title" "detail" [phase=status]` add to the dashboard log
+
+## Handoff
+`docs/HANDOFF.md` carries decisions and next steps between chats. Update it at every milestone and whenever context is getting long.
+Hooks save a live snapshot before compaction and load both into each new session.
