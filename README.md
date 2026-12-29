@@ -16,12 +16,13 @@ Every test sets its rules first, then scores held-out data once, using real bid 
 | Ethereum, up or down in 15 minutes | 466 | -11.8% | -26.5% to +4.9% | No |
 | Bitcoin and Ethereum price levels, hourly and 5 PM | 174 | -3.0% | -22.5% to +20.5% | No |
 | Daily US gas prices | 76 | -0.6% | -17.0% to +15.8% | No |
+| Daily high temperatures, 20 cities | 10 | -4.8% | -46.6% to +33.1% | No |
 
 We also scanned about 148,000 open Kalshi markets, 25 times over 80 minutes, for prices that contradict each other. None left a profit after fees.
 
-A result passes only if its whole range is above zero. Ranges are 95% for sports, 97.5% for the 15-minute markets and 99% for price levels and gas.
+A result passes only if its whole range is above zero. Ranges are 95% for sports, 97.5% for the 15-minute markets and 99% for price levels, gas and temperatures. The temperature rule almost never found a bet, so its return says little. Betting our weather model alone lost 10.8% over 1,776 evening bets.
 
-**Being tested now:** daily high temperatures, and a retuned NFL model.
+**Being tested now:** a retuned NFL model.
 
 A retuned Bitcoin and Ethereum formula was only 0.18% more accurate than the old one on held-out data (range -0.17% to +0.51%), so the gain is not confirmed. Kalshi's price is still more accurate.
 
@@ -34,7 +35,7 @@ Runs at http://127.0.0.1:8765 and is reachable only from the same computer.
 | Trades | A verdict on each contract, and a box to check any Kalshi contract | Live |
 | NFL | Likeliest winners, all games, and trades ranked by chance or value, with price charts | Live |
 | Crypto | Live Bitcoin and Ethereum forecasts against Kalshi's price | Live |
-| Weather | Predicted highs by city against Kalshi's odds | Page ready, model being tested |
+| Weather | Predicted highs by city against Kalshi's odds | Page ready, live forecasts being connected |
 | Trading desks | A separate play-money account and chart for each type of market | NFL and crypto running since 2026-12-29; other desks to follow |
 | News | Stories and sentiment for whatever is being tracked | Collector in progress |
 | Progress, Signals, Backtest, Repo audit | Build log, raw model output, test results, code reviewed | Live |
