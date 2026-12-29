@@ -151,3 +151,21 @@ def test_search_matches_brute_force():
         assert got <= both + 1e-9                          # never claims more than the truth
         if both > 0:
             assert got == pytest.approx(both)
+
+
+def test_rule_text_beats_the_strike_field():
+    five = mk("5", .9, .95, "If exactly 5 launches reach orbit in 2026, then Yes.", strike_type="greater_or_equal", floor_strike=5)
+    six = mk("6", .01, .02, "If exactly 6 launches reach orbit in 2026, then Yes.", strike_type="greater_or_equal", floor_strike=6)
+    ls, = group([ev([five, six])], "line").values()
+    assert [l.span for l in ls] == [((5, 0), (5, 1)), ((6, 0), (6, 1))] and (cover(ls) is None or cover(ls)[0] < 0)
+    wrong = mk("w", .4, .42, "If the value is below 50 on Jan 2, 2027, then Yes.", strike_type="greater", floor_strike=50)
+    assert not group([ev([wrong])], "line")
+
+
+def test_met_once_and_unfilled_names():
+    once = "the threshold need only be met once during the period."
+    up = mk("h", .1, .12, "If the rating is above 38 in 2027, then Yes.", once, strike_type="greater", floor_strike=38)
+    dn = mk("l", .9, .92, "If the rating is below 36 in 2027, then Yes.", once, strike_type="less", cap_strike=36)
+    assert len(group([ev([up, dn])], "line")) == 2
+    ms = [mk(c, .5, .52, "If || Candidate || is in the top 10 of the list, then Yes.") for c in "ab"]
+    assert not group([ev(ms)], "top")

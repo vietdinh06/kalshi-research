@@ -52,6 +52,19 @@ def strip_strike(text, strikes):
     return re.sub(r"\s+", " ", pre.rstrip() + " @ " + re.sub(r"^\+|^ or (above|below|more|fewer|less)", "", text[b:]).lstrip())
 
 
+def direction(text, strikes):
+    """What the rule's own words say about the strike: up, down, range, exact or None. The strike_type field is sometimes wrong."""
+    for m in re.finditer(NUM, text):
+        if not strip_strike(m.group() + text[m.end():m.end() + 1], strikes):
+            continue
+        a, b = text[max(0, m.start() - 32):m.start()], text[m.end():m.end() + 22]
+        for w, p, q in (("exact", r"exactly\s*\$?$", None), ("range", r"between\s*\$?$|\bfrom\s*\$?$", r"\s*(-|–|to)\s*\$?-?\d"),
+                        ("up", r"(above|over|greater than( or equal to)?|more than|at least|exceeds?)\s*\$?$", r"\+|\S*\s*or (above|more|higher|greater)"),
+                        ("down", r"(below|under|less than( or equal to)?|fewer than|at most)\s*\$?$", r"\S*\s*or (below|less|fewer|lower)")):
+            if re.search(p, a) or (q and re.match(q, b)):
+                return w
+
+
 def interval(m):
     """YES interval as cuts: (v, 0) is just below v, (v, 1) just above v."""
     t, f, c = m.get("strike_type"), m.get("floor_strike"), m.get("cap_strike")
@@ -125,11 +138,14 @@ def legs(event, mult):
         iv = interval(m)
         strikes = [k for k in (m.get("floor_strike"), m.get("cap_strike")) if k is not None]
         if iv:
-            t1 = strip_strike(r1, strikes)
-            if t1:
-                way = (("up" if iv[1] == HI else "down" if iv[0] == LO else "range"),) if PATH.search(t1) else ()
+            t1, says = strip_strike(r1, strikes), direction(r1, strikes)
+            field = "up" if iv[1] == HI else "down" if iv[0] == LO else "exact" if iv[0][0] == iv[1][0] else "range"
+            if says == "exact" and len(set(strikes)) == 1:
+                iv, field = ((strikes[0], 0), (strikes[0], 1)), "exact"
+            if t1 and says in (None, field) and "||" not in r1:
+                way = (field,) if PATH.search(t1 + " " + r2) or says is None else ()
                 add(("line", t1) + way, iv, r2=(strip_strike(r2, strikes) or r2), step=tick(m, r1 + " " + r2))
-        elif not strikes:
+        elif not strikes and "||" not in r1:
             d = DATE.findall(r1)
             if len(d) == 1:
                 f = lambda s: s.replace(d[0][1], "@")

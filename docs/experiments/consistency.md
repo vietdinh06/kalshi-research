@@ -49,3 +49,11 @@ groups worth taking after the rules are read, and at least $50 in total from the
 One missing leg would leave a real trader exposed; that risk is reported, not priced.
 Tier B, near misses, recordings and results by market type are exploratory and cannot pass.
 - Not searched: a range nested inside another range on the same quantity (rare).
+
+### Amendment, 2026-12-29 12:35, after one pilot sweep
+The pilot sweep (kept apart, not scored) raised 6 candidates. Reading the rules showed all were false, so the grouping was tightened and the timed scan restarted:
+- "Need only be met once" can sit in the secondary rule, so a high and a low market looked like one number (Trump approval). Both rule texts are now searched.
+- Unfilled "|| Candidate ||" text made two different restaurants look like the same market. Such markets are now skipped.
+- The data field said "greater" while the rule said "exactly" (Starship launches). The rule's words now decide, and a conflict skips the market.
+- GDP for two different quarters has the same primary rule. The secondary rule already put it in tier B.
+Thresholds and the primary test did not change.
