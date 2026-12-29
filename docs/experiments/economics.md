@@ -41,3 +41,13 @@ required here, plus earlier ones to fit on.
 - **Exploratory, cannot pass:** forecast alone; recalibrated price; best single strike per release.
 - **Known limits:** displayed size unknown; about 105 final releases can only detect a large edge; UGA history comes from an unofficial Yahoo feed.
 - **Sources that failed:** the Wayback Machine refused our requests as automated traffic and EIA returned 403, so neither is used.
+
+## Validation, 2026-08-16 to 09-15, written before the final period was scored
+- Download: all 1,908 chosen contracts, 212 releases, no quote later than the decision. Usable strikes with a two-sided quote: 684 chosen, 407 usable
+  in the fit period; 279 and 147 in validation. Unusable ones are mostly far strikes with no bid or no offer.
+- Before the final period the forecast's error on the AAA value was 1.06 cents (fit) and 1.32 cents (validation), against 1.32 and 1.68 for a straight-line
+  extrapolation. In validation real errors were 1.7 times the predicted scale, so the forecast was overconfident.
+- The blend gives the forecast almost no weight (0.06, against 1.22 on the Kalshi price).
+- Primary rule: 45 bets on 27 releases, -0.3% (99%: -19.0% to +16.2% by release). Brier score 0.1% better than Kalshi (-5.0% to +7.1%), which is nothing.
+- Forecast alone: 52% worse than Kalshi on Brier score, yet +29.6% on 78 bets (-37.1% to +116.9%). That mix is what luck looks like.
+- Nothing was changed after this. The final test runs as planned.
