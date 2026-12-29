@@ -214,6 +214,15 @@ def test_state_lists_desks_and_weather(web, tmp_path):
     assert d["desks"] == {"weather": dict(ts=5, name="Weather", rule="r", note="n", every=600, signals=2)} and d["weather"] == {"ts": 5, "cities": []}
 
 
+def test_state_carries_the_scorecard_and_keeps_empty_ranges_empty(web, tmp_path):
+    f = tmp_path / "scorecard.json"
+    assert web.get("/api/state").json()["scorecard"] is None
+    f.write_text('{"ts": 5, "desks": {"nfl": {"advantage": 0.1, "advantage_lo": null, "advantage_hi": NaN}}}')
+    assert web.get("/api/state").json()["scorecard"] == {"ts": 5, "desks": {"nfl": {"advantage": .1, "advantage_lo": None, "advantage_hi": None}}}
+    f.write_text('{"ts"')
+    assert web.get("/api/state").json()["scorecard"] is None
+
+
 def test_a_broken_board_does_not_break_the_page(board):
     assert server.nfl() == dict(ts=1, picks=[dict(chance=None)], games=[])
     board.nfl = lambda: {}["x"]

@@ -283,7 +283,7 @@ async def edit_watchlist(request: Request):
 @app.get("/api/state")
 def state():
     log = read_log()
-    names = ("phases", "ingest", "results", "sports", "crypto", "crypto_live", "recorder", "opportunities", "paper", "audit", "verdicts", "news", "sim", "weather")
+    names = ("phases", "ingest", "results", "sports", "crypto", "crypto_live", "recorder", "opportunities", "paper", "audit", "verdicts", "news", "sim", "weather", "scorecard")
     out = {"log": log[::-1], "nfl": nfl(), "crypto_points": crypto_points(time.time())} | {n: read(n) for n in names}
     out["desks"] = desks()
     v = out["verdicts"] = expire(out["verdicts"], time.time())
