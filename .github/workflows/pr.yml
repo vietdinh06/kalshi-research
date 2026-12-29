@@ -34,21 +34,3 @@ jobs:
       - name: Known vulnerabilities
         # CVE-2026-92786 needs a malicious LightGBM model file; this project never loads model files.
         run: pip-audit -r requirements.lock --no-deps --disable-pip --ignore-vuln CVE-2026-92786 --ignore-vuln GHSA-fhjh-xqqj-cjf5
-  claude-review:
-    # Runs only after the repository variable CLAUDE_REVIEW is set to "on" and the ANTHROPIC_API_KEY secret is added.
-    if: github.event_name == 'pull_request' && vars.CLAUDE_REVIEW == 'on' && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-      pull-requests: write
-      id-token: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: {persist-credentials: false, fetch-depth: 0}
-      - uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
-        with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          prompt: |
-            Review this pull request against CLAUDE.md. Look first for look-ahead leakage, held-out weeks used for tuning,
-            optimistic fills or fees, loosened risk limits, and any order-placing or key-reading code. Comment only on real problems.

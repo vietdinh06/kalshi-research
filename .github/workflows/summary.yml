@@ -1,7 +1,5 @@
-name: Daily summary
+name: Summary (manual)
 on:
-  schedule:
-    - cron: "0 14 * * *"
   workflow_dispatch:
 permissions:
   contents: read
@@ -24,5 +22,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          n=$(gh issue list --state open --search 'in:title "Daily Kalshi summary"' --json number --jq '.[0].number // empty')
-          if [ -n "$n" ]; then gh issue edit "$n" --body-file summary.md; else gh issue create --title "Daily Kalshi summary" --body-file summary.md; fi
+          n=$(gh issue list --state open --search 'in:title "Kalshi summary"' --json number --jq '.[0].number // empty')
+          if [ -n "$n" ]; then gh issue edit "$n" --body-file summary.md; else gh issue create --title "Kalshi summary" --body-file summary.md; fi
