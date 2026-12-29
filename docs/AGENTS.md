@@ -6,6 +6,7 @@ The main agent plans, hands out work, checks results, commits, pushes and talks 
 |---|---|---|
 | trade-verdict | Says whether a trade is good, unproven or bad, and alerts on good ones | `kalshiquant/verdict.py`, `tests/test_verdict.py`, `data/state/verdicts.json`, `data/live/verdicts.jsonl` |
 | trade-verdict (also) | NFL ranking and price history for charts | `kalshiquant/board.py`, `tests/test_board.py` |
+| paper-sim | Two aggressive play-money accounts, NFL and crypto | `kalshiquant/sim.py`, `tests/test_sim.py`, `docs/experiments/sim.md`, `data/sim/`, `data/state/sim.json` |
 | dashboard | The website | `web/`, `kalshiquant/server.py`, `tests/test_server.py` |
 | news-signals | News watchlist, sentiment and its test | `kalshiquant/news.py`, `tests/test_news.py`, `docs/experiments/news.md`, `data/news/`, `data/watchlist.json`, `data/state/news.json` |
 | market-research | Tests one new market family at a time | its own `kalshiquant/<market>.py`, `tests/test_<market>.py`, `reports/<market>.json`, `data/<market>/` and `docs/experiments/<market>.md` |
@@ -69,3 +70,12 @@ News never says buy or sell, and never changes a verdict, until it passes its ow
 Website: `/api/state` gains `nfl`; `GET /api/history?ticker=&days=` follows the same protections and errors as `/api/check`.
 
 The likeliest winner and the best value are different things. Wherever chance is shown, show the break-even chance beside it.
+
+## Paper simulation contract (between paper-sim and dashboard)
+User request, 2026-12-29: simulate investing the paper money in NFL and crypto separately, from now on, with a chart and P&L each, and no guardrails because it is paper money. The limits in `kalshiquant/risk.py` therefore do not apply to these two accounts. They still apply to verdicts and to the older strict paper account. Nothing here can place a real order.
+
+`data/state/sim.json`: `{ts, accounts: {nfl: account, crypto: account}}`
+- account: `name, rule` (plain sentence)`, start` (5000)`, started, cash, equity, pnl, pnl_pct, realized, unrealized, fees, bets, wins, losses, staked, worst_drop, busts, note, curve: [{ts, equity}], open: [bet...], closed: [bet...]` (last 200)
+- bet: `id, ts, ticker, title, plain, side, qty, price, fee, cost, chance` (our formula's estimate)`, market_chance` (Kalshi midpoint then)`, why, closes, mark, value, outcome, net, settled_ts`
+
+Open bets are valued at the price they could be sold for now. Every bet and settlement is also appended to `data/sim/<account>.jsonl`, which is the record; `sim.json` is rebuilt from it.
