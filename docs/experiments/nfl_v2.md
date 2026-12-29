@@ -163,3 +163,30 @@ Count only games after 2026-12-29, with both versions and the Kalshi price saved
 1. New against old on the same contracts, by week. The gains are 1% to 3%, so expect to need about a full season.
 2. New against Kalshi. The lower end of the range must be above zero before anyone calls it an edge. The seven types are seven chances to be lucky.
 3. Total points first, as the closest to Kalshi. That choice was made after seeing the table above, so only new games can support it.
+
+---
+# Judging plan for the forward log, fixed on 2026-12-29 before any logged game was played
+Log: `data/live/nfl_track.jsonl`, written by `kalshiquant.nfl_track`. First game: 2026-12-31. This replaces the section "To judge on future games".
+
+**Primary comparison, the only one that can support a claim:** new version against Kalshi's midpoint on **total points**, last-hour snapshot. It was picked
+because it came closest to Kalshi in the 2025 and 2026 weeks 1 to 9 table above, so it was chosen after seeing earlier data. That is why only new games count.
+
+**Measure:** share by which the new version's Brier score is below that of the midpoint, over all contracts. 95% range from 10,000 resamples of whole games, seed 11.
+- **Better than Kalshi:** the lower end is above zero. **Worse:** the upper end is below zero. **Otherwise:** not shown either way.
+- This is about accuracy only. No betting rule is tested, and no result here can turn a verdict to good.
+
+**Size and timing: one look, once 440 different games with a usable total-points row have been settled.** Judged on every logged game up to the end of that week.
+- On earlier data, one game's result varies enough that 440 games give an 80% chance of finding a true 3% advantage. A 2% advantage needs about 1,000 games.
+- A season has about 285 games, so this will take until about the middle of the 2028 season. An earlier note here and in the report said about one season; that was too optimistic.
+- Until then only counts may be shown: rows, games and gaps. No error or advantage from this log before the look, and no early stop. The look is not repeated.
+
+**Secondary, reported at the same look, exploratory only:** new against Kalshi in the other six types; new against old in all seven; the 24-hour snapshot;
+rows where the starter came from "last starter"; week 18 on its own. That is many comparisons, so some will look good by luck.
+
+**Rows used**
+- Old, new, bid and ask all present, spread of at most 10 cents, `inputs_age` of at most one day, and settled at 0 or 1. For winners, the home side only.
+- One `model` value: the version running at the first logged game. If the code or frozen data changes, the new value starts a new count.
+- Everything left out is counted and reported by reason. A wrong expected starter is **not** a reason: that error belongs to the model.
+
+**Known limits:** the log holds only contracts the scanner priced (both sides quoted, at most 10 cents apart). The old chance can be up to 45 minutes older than the quote;
+the new one is computed just before it. Weeks missed while the computer is off are gaps, not filled in later.
