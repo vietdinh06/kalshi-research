@@ -15,6 +15,8 @@ Research and paper trading only. There is no order-placing code, and `tests/test
 - `.venv/bin/python -m kalshiquant.server` dashboard at http://127.0.0.1:8765
 - `.venv/bin/python -m kalshiquant.scan` one live scan and paper-account update
 - `.venv/bin/python -m kalshiquant.ingest`, `.dataset`, `.evaluate` rebuild the backtest in that order
+- `.venv/bin/python -m kalshiquant.record` and `.record stop`: order-book recorder (public data, no orders)
+- `.venv/bin/python -m kalshiquant.crypto_live run` and `.crypto_live stop`: live BTC/ETH forecasts, never trades
 - `.venv/bin/python -m kalshiquant.log "title" "detail" [phase=status]` add to the dashboard log
 
 ## Handoff

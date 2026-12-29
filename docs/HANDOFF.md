@@ -26,7 +26,17 @@ Read this first in a new or compacted chat. Update it at every milestone and bef
 - Other sports (22 types, price only) are finished too: no type passed, 595 held-out trades returned -2.6% (-14.0% to +9.2%).
   `kalshiquant.sports final` is locked. Games through 2026-12-29 are used up for these ideas.
 
+- Crypto 15-minute up/down (BTC, ETH) finished: neither passed. BTC rule +11.3% (-12.5% to +45.2%), ETH -11.8%. Final scoring is locked.
+- 2026-12-29: the user approved the recorder and background running, and asked for crypto up/down markets with formulas from the web.
+
+## Running in the background (started by Claude, approved by the user)
+- `kalshiquant.record`: order books to `data/live`. Stops itself at 5 GB or under 20 GB free. A `caffeinate -s` tied to it keeps the Mac awake on AC.
+- `kalshiquant.crypto_live run`: forward test of the frozen crypto formulas. Never trades.
+- `kalshiquant.server`: website. None of these restart after a reboot. Commands are in `CLAUDE.md`; logs are in `data/state/*.log`.
+
 ## Next steps
-1. Any new idea needs games after 2026-12-29 and a plan in the experiment log first. Candidates are in `docs/ROADMAP.md`.
-2. Test the receiving-yards rule unchanged on new NFL games.
-3. Security review of the whole project (phase 9), before anything live is even discussed.
+1. Check that all three are running. If not, restart them with `nohup ... >> data/state/<name>.log 2>&1 &`.
+2. About 2027-01-12: write the resting-order plan in the experiment log, then test it on the recordings plus public trades.
+3. Crypto forward test: judge once per coin at 1,000 bets. Do not change `reports/crypto_frozen.json`.
+4. Test the NFL receiving-yards rule unchanged on games after 2026-12-29.
+5. Security review of the whole project (phase 9).

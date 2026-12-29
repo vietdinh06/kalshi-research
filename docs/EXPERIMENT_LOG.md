@@ -105,3 +105,25 @@ window opened (the strike, known at the open). About 4,360 windows each from 202
 - No forecast beat the Kalshi midpoint. The formula alone was 0.5% (BTC) and 1.0% (ETH) worse on Brier score.
 - No variant with 100 trades had an interval above zero. Chosen by the rule: BTC price + formula + momentum over 4 cents
   (+7.7%, -7.3% to +23.6%) and ETH formula alone over 4 cents (+9.5%, -8.0% to +27.7%).
+
+### Crypto final test, 2026-12-16 to 12-29, scored once on 2026-12-29
+| Coin | Chosen rule | Bets | Net | Return (97.5% range) | One minute late | Passed |
+|---|---|---|---|---|---|---|
+| BTC | price + formula + momentum, over 4c | 174 | +$1,015 | +11.3% (-12.5% to +45.2%) | +2.7% | no |
+| ETH | formula alone, over 4c | 466 | -$2,859 | -11.8% (-26.5% to +4.9%) | -19.5% | no |
+
+- No forecast beat the Kalshi midpoint. The formula alone was 3.5% (BTC) and 4.3% (ETH) worse on Brier score.
+- **Data fault found after scoring:** Coinbase history has a 128-minute gap from 2026-12-19 18:13 UTC and the backtest carried a stale price
+  through it. The score above stands. After-the-fact check without the affected day: formula 0.3% (BTC) and 0.4% (ETH) worse than Kalshi,
+  BTC rule +20.9% (-8.4% to +56.9%, 137 bets), ETH rule -8.7% (-25.1% to +8.1%). Neither would have passed.
+
+### Crypto forward test, fixed 2026-12-29 before any of its results
+- Coefficients are frozen in `reports/crypto_frozen.json` (trained to 2026-12-29 12:00 UTC, without the faulty day). `crypto_live` logs each
+  forecast with the live quote before the result is known. Forecasts are skipped when an exchange minute is missing.
+- The same two rules are scored as hypothetical bets, at the live quote, capped by the size on offer. They are not paper trades.
+- Judged once per coin at 1,000 bets, with a 97.5% interval. BTC is the lead (positive in validation and the final test); ETH is not.
+  The website shows a running total, which must not be used to stop early or change the rule.
+
+### Resting-order test: data collection started 2026-12-29
+- The recorder saves books; Kalshi keeps public trades, which will show when a resting order would have filled.
+- Rules will be written here before the recordings are compared with outcomes. Earliest useful date: about 2027-01-12.

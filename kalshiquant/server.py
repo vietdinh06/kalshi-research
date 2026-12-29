@@ -20,7 +20,7 @@ def read(name):
 def state():
     p = STATE / "log.jsonl"
     log = [json.loads(x) for x in p.read_text().splitlines()] if p.exists() else []
-    names = ("phases", "ingest", "results", "sports", "opportunities", "paper", "audit")
+    names = ("phases", "ingest", "results", "sports", "crypto", "crypto_live", "recorder", "opportunities", "paper", "audit")
     return {"log": log[::-1]} | {n: read(n) for n in names}
 
 

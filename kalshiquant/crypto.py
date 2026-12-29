@@ -61,6 +61,7 @@ def spot(coin):
     d = pd.read_parquet(DIR / f"spot_{coin}.parquet")
     d.index = d.t + 60
     d = d.reindex(range(int(d.index.min()), int(d.index.max()) + 1, 60))
+    d["miss"] = d.close.isna().rolling(1440, min_periods=1).sum()
     d["close"] = d.close.ffill()
     d["avg"] = d[["open", "high", "low", "close"]].mean(axis=1).fillna(d.close)
     d["r"] = np.log(d.close).diff().fillna(0)
@@ -89,7 +90,8 @@ def features(coin, w, d):
 HAR = ["v15", "v60", "v360", "v1440", "s1", "c1", "s2", "c2", "s3", "c3", "wkend"]
 
 
-def panel(coin, last):
+def panel(coin, last, clean=False):
+    """clean=True drops times with a missing exchange minute in the past day, when the price or volatility is stale."""
     w = pd.read_parquet(DIR / "windows.parquet")
     w = w[(w.coin == coin) & (w.strike > 0) & w.y.isin([0, 1]) & (w.close <= last) & (w.close - w.open == 900)]
     w, d = features(coin, w, spot(coin))
@@ -101,9 +103,10 @@ def panel(coin, last):
         x = w.assign(k=k, ts=w.open + k * 60)
         x = x.merge(q[["ticker", "ts", "bid", "ask"]], on=["ticker", "ts"]).merge(
             q[["ticker", "ts", "bid", "ask"]].assign(ts=lambda z: z.ts - 60), on=["ticker", "ts"], how="left", suffixes=("", "_next"))
-        x = x.merge(d[HAR + ["close", "m5", "m15", "m60"]].rename(columns={"close": "px"}), left_on="ts", right_index=True).dropna(subset=HAR + ["px", "basis"])
+        x = x.merge(d[HAR + ["close", "m5", "m15", "m60", "miss"]].rename(columns={"close": "px"}), left_on="ts", right_index=True).dropna(subset=HAR + ["px", "basis"])
         out.append(x)
     x = pd.concat(out)
+    x = x[x.miss == 0] if clean else x
     x["sig"] = np.exp((har.predict(x[HAR]) + smear) / 2) / np.sqrt(60)  # per square-root second
     tau = x.close - x.ts
     x["z"] = (np.log(x.px / x.strike) - x.basis) / (x.sig * np.sqrt(tau - 40))
