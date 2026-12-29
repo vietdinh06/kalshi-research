@@ -204,3 +204,12 @@ quotes from its start, so its rows up to the fix are kept but judged separately.
   (about 2.6 degrees in the evening) is the same as in earlier months, and the model's middle-range chances match how often they happened. No fault found.
   Its extreme chances were too confident: contracts it gave over 60% averaged 88% (evening) but won 39% of the time (33 contracts).
 - **Weakest point:** one free source and no same-day temperatures. Kalshi traders see newer models and live readings, above all in the morning.
+
+## NFL model version 2, 2026-12-29: better than version 1, worse than Kalshi
+23 team and 17 player variants, chosen before 2025 and 2026 weeks 1 to 9 were scored once. More accurate than version 1 in all seven market types on contracts Kalshi listed,
+but only total points clearly so (+2.6%, +0.6% to +4.4%). Less accurate than Kalshi's midpoint in all seven; the range includes zero only for total points
+(-1.1%, -3.5% to +1.1%). No betting rule was tested. Weeks 10 on were not used. Details: `docs/experiments/nfl_v2.md`.
+
+## News forward test, plan fixed 2026-12-29 before stories were compared with prices
+Primary rule: trade a team's winner contract on the first clear injury or suspension story, close 60 minutes later, all fees and spreads paid. Judged once, at 150 games, with a 99% interval.
+Only stories first seen after 2026-12-29 22:36 UTC count. The rule that always logs the winner contract was added at about 22:52 UTC. Details: `docs/experiments/news.md`.

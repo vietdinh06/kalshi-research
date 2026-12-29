@@ -22,7 +22,7 @@ We also scanned about 148,000 open Kalshi markets, 25 times over 80 minutes, for
 
 A result passes only if its whole range is above zero. Ranges are 95% for sports, 97.5% for the 15-minute markets and 99% for price levels, gas and temperatures. The temperature rule almost never found a bet, so its return says little. Betting our weather model alone lost 10.8% over 1,776 evening bets.
 
-**Being tested now:** a retuned NFL model.
+A retuned NFL model was more accurate than the old one in all seven market types on held-out games, clearly so for total points. Kalshi's price was still more accurate in all seven, so it is not an edge. Details: [NFL version 2](docs/experiments/nfl_v2.md).
 
 A retuned Bitcoin and Ethereum formula was only 0.18% more accurate than the old one on held-out data (range -0.17% to +0.51%), so the gain is not confirmed. Kalshi's price is still more accurate.
 
@@ -37,7 +37,7 @@ Runs at http://127.0.0.1:8765 and is reachable only from the same computer.
 | Crypto | Live Bitcoin and Ethereum forecasts against Kalshi's price | Live |
 | Weather | Predicted highs by city against Kalshi's odds | Page ready, live forecasts being connected |
 | Trading desks | A separate play-money account and chart for each type of market | NFL and crypto running since 2026-12-29; other desks to follow |
-| News | Stories and sentiment for whatever is being tracked | Collector in progress |
+| News | Stories and sentiment for whatever is being tracked | Live since 2026-12-29. Background only; labels are sometimes wrong |
 | Progress, Signals, Backtest, Repo audit | Build log, raw model output, test results, code reviewed | Live |
 
 What the verdicts mean:
@@ -75,6 +75,7 @@ Run each with `.venv/bin/python -m`.
 | `kalshiquant.scan` | Prices open NFL contracts once |
 | `kalshiquant.desks run` / `stop` | Runs the play-money accounts, which bet without having passed a test |
 | `kalshiquant.scorecard once` | Grades every forecast against Kalshi's price |
+| `kalshiquant.news run` / `stop` | Collects and scores news for whatever is being tracked |
 | `kalshiquant.record` / `record stop` | Records order books for later tests |
 | `kalshiquant.crypto_live run` / `stop` | Logs crypto forecasts before each result is known |
 

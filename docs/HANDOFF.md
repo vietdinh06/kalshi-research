@@ -32,9 +32,9 @@ Read this first in a new or compacted chat. Update it at every milestone and bef
 ## Agent team (2026-12-29)
 - The user asked for work to be split across subagents, more of them on market research, and to be told whether a trade is good or not. Roles, file ownership and contracts: `docs/AGENTS.md`.
 - Trade verdicts are live on the Trades tab (`kalshiquant.verdict run`). Nothing has passed, so nothing can be good. The results-auditor is checking it.
-- Finished, no edge: `crypto_levels`, `economics`, `consistency` (`docs/experiments/`), `weather` (`docs/EXPERIMENT_LOG.md`). `crypto_v2` is frozen, its gain was not confirmed, and it will only be logged beside v1. Research under way: `nfl_v2`. Any pass must survive the results-auditor.
+- Finished, no edge: `crypto_levels`, `economics`, `consistency` (`docs/experiments/`), `weather` (`docs/EXPERIMENT_LOG.md`). `crypto_v2` is frozen, its gain was not confirmed, and it will only be logged beside v1. `nfl_v2` is frozen: better than the old model, worse than Kalshi in all seven types, not connected to anything; a side-by-side forward log (`nfl_track`) is being built. Any pass must survive the results-auditor.
 - Cached quotes: `/markets*` prices lag about 8 to 20 seconds. trade-verdict is moving `verdict.py` and `crypto_live.py` to `/markets/orderbooks`; crypto forward-test rows before and after the change are judged separately.
-- News watchlist (user request, inspired by market-pulse-ai) under way: `kalshiquant/news.py` and a News tab. Background information only until its own forward test.
+- News watchlist (user request, inspired by market-pulse-ai) live: `kalshiquant/news.py` and a News tab. Background information only until its own forward test.
 - Trading desks (user request): one play-money account per market type, `docs/AGENTS.md`. Built and tested: `kalshiquant.desks` with NFL, crypto, sports, economics. In progress: `crypto_levels_desk.py`, `weather_desk.py`.
   Switch from the old loop when crypto_levels is ready: `kalshiquant.sim stop`, wait for it to exit, then start `kalshiquant.desks run`. Restart `desks` whenever a desk is added.
 - The 20 repositories in the user's list: both groups reviewed (`docs/repos/`), none used. Building our own scorecard, luck test and look-ahead check from their ideas.
@@ -49,6 +49,7 @@ Read this first in a new or compacted chat. Update it at every milestone and bef
 - `kalshiquant.crypto_live run`: forward test of the frozen crypto formulas. Never trades.
 - `kalshiquant.verdict run`: trade verdicts, re-quotes NFL and rescans every 30 minutes. Notifies only for good trades.
 - `kalshiquant.sim run`: play-money NFL and crypto accounts, started 2026-12-29 12:55. `data/sim/*.jsonl` is the record; never edit it.
+- `kalshiquant.news run`: news reader, started 2026-12-29. Its one test is judged once at 150 games (`docs/experiments/news.md`). FinBERT's license is non-commercial.
 - `kalshiquant.server`: website. None of these restart after a reboot. Commands are in `CLAUDE.md`; logs are in `data/state/*.log`.
 
 ## Next steps
