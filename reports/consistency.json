@@ -1,0 +1,124 @@
+{
+ "date": "2026-12-29",
+ "verdict": "fail: no opportunities",
+ "passed": false,
+ "scan": {
+  "start": 1798568804.7010229,
+  "minutes": 80.1,
+  "sweeps": 25,
+  "largest_gap_s": 0.15,
+  "seconds_per_sweep": 192.1,
+  "requests": 2384,
+  "active_markets": [
+   146751,
+   148973
+  ],
+  "two_sided_last": 97818,
+  "proven_groups_last": {
+   "me": 10458,
+   "top": 2255,
+   "line": 7179,
+   "date": 648,
+   "margin": 1323,
+   "winner": 1250
+  },
+  "mixed_rule_groups_last": {
+   "line": 1074,
+   "top": 677,
+   "margin": 203,
+   "date": 193,
+   "me": 35
+  }
+ },
+ "primary": {
+  "tier_a_listing_candidates": 2,
+  "tier_a_hits_in_books": 0,
+  "persistent": 0,
+  "worth_taking": 0,
+  "dollars": 0.0,
+  "interval_99": null,
+  "note": "No hits, so there is nothing to average or resample",
+  "candidates": [
+   {
+    "legs": [
+     [
+      "KXBTCD-26DEC2914-T47899.99",
+      "yes"
+     ],
+     [
+      "KXBTC-26DEC2914-B47850",
+      "yes"
+     ],
+     [
+      "KXBTCD-26DEC2914-T47799.99",
+      "no"
+     ]
+    ],
+    "listed_profit_per_set": 0.06206,
+    "book_net": -3.3,
+    "sets": 60
+   },
+   {
+    "legs": [
+     [
+      "KXBTC-26DEC2914-B47950",
+      "no"
+     ],
+     [
+      "KXBTCD-26DEC2914-T47899.99",
+      "yes"
+     ]
+    ],
+    "listed_profit_per_set": 0.07168,
+    "book_net": -1.37,
+    "sets": 25
+   }
+  ]
+ },
+ "tier_b_never_counted": {
+  "Ocasio-Cortez run date": {
+   "sweeps": 25,
+   "hits": 0,
+   "best_net": 0.02,
+   "cost": 4.98,
+   "reason": "Below size and profit minimum; the two markets opened on different dates and count only later announcements",
+   "annual_by_plan": 0.004
+  },
+  "GDP Q4 2026 against Q1 2027": {
+   "sweeps": 25,
+   "hits": 25,
+   "best_net": 56.1821,
+   "cost": 279.8179,
+   "reason": "False: two different quarters",
+   "annual_by_plan": 0.6059
+  },
+  "Player props, protected against ordinary": {
+   "sweeps": 11,
+   "hits": 0,
+   "best_net": 0.0,
+   "cost": 1.0,
+   "reason": "False: protected props can settle at a fair price when ordinary ones do not",
+   "annual_by_plan": 0.0
+  },
+  "VoteHub approval range against weekly": {
+   "sweeps": 12,
+   "hits": 12,
+   "best_net": 174.34,
+   "cost": 79691.66,
+   "reason": "Unproven: one rule states one decimal place, the other states no precision; latest expirations differ",
+   "annual_by_plan": 0.0086
+  }
+ },
+ "before_fees_one_pass": {
+  "candidates": 20,
+  "live_in_books": 20,
+  "dollars": 1837.71,
+  "profitable_after_fees": 0,
+  "note": "Exploratory, run once after the scan"
+ },
+ "recordings": {
+  "sports": "20 snapshots, 460 markets, 2,592 group checks, best -1.2c a set after fees",
+  "btc": "15-minute against 5-minute, 203 pairs in 3 windows, none positive even before fees"
+ },
+ "pilot": "One earlier sweep raised 6 candidates, all false once the rules were read; matching was tightened and the scan restarted"
+}

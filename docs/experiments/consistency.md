@@ -57,3 +57,38 @@ The pilot sweep (kept apart, not scored) raised 6 candidates. Reading the rules 
 - The data field said "greater" while the rule said "exactly" (Starship launches). The rule's words now decide, and a conflict skips the market.
 - GDP for two different quarters has the same primary rule. The secondary rule already put it in tier B.
 Thresholds and the primary test did not change.
+
+## Results, 2026-12-29
+**Fail: no opportunities.** 25 back-to-back sweeps over 80 minutes (12:26 to 13:46 Central, no gaps) found no proven contradiction that made money in live books.
+
+| Step | Count |
+|---|---|
+| Active markets per sweep | about 147,000 to 149,000 (97,818 with a two-sided price in the last sweep) |
+| Proven groups per sweep | about 23,100: 10,458 mutually exclusive events, 7,179 strike lines, 2,255 rankings, 1,323 game margins, 1,250 winners, 648 deadlines |
+| Tier A candidates in the listing | 2, both Bitcoin ranges against above/below, in the same sweep |
+| Still profitable when the books were fetched | 0 (they would have lost $3.30 and $1.37) |
+| Persistent, or worth taking | 0 |
+| Money on offer | $0 |
+
+With no hits there is nothing to resample, so no 99% interval exists. The plan calls this a fail.
+
+**Fees are the barrier (exploratory).** One extra pass after the scan ignored fees: 20 combinations were live, $1,837.71 in total, mostly NO bundles on Grammy awards.
+None made money after fees.
+
+**Tier B, never counted**
+
+| Pair | Seen in | Best profit shown | Why it does not count |
+|---|---|---|---|
+| Real GDP above 1.5%, two events | 25 sweeps | $56 on $280 | False: Q4 2026 and Q1 2027 are different numbers |
+| VoteHub approval, ranges against the weekly market | 12 sweeps | $174 on $79,692 (0.2%) | Unproven: only one rule states the precision. Also 0.9% a year by the planned day count, under the 5% minimum. If both settle around Jan 1 the yearly rate would be higher |
+| Ocasio-Cortez run date | 25 sweeps | $0.02 | Too small, and the opening dates differ |
+| Protected against ordinary rebounds | 11 sweeps | $0.00 | The protected version can settle at a "fair price" |
+
+**Recordings (exploratory):** 2,592 group checks on recorded sports quotes had no profit after fees. 203 pairs of 15-minute and 5-minute Bitcoin quotes had none even before fees.
+
+### Limits
+- Each group was seen about once every 192 seconds. A contradiction lasting only seconds is mostly missed, and one that short would need a fast automated trader.
+- One afternoon only. Big news, live game peaks and overnight hours were not covered.
+- "Fair price" settlements for cancelled games were assumed consistent. Full contract terms were not read, only the rules text in the listing.
+- Not searched: combos, ranges nested inside ranges, winner against spread where the rules differ (NFL and soccer are tier B), and 938 strike markets with unparsed text.
+- Mutual exclusivity rests on Kalshi's own flag.
