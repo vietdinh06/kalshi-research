@@ -98,3 +98,10 @@ window opened (the strike, known at the open). About 4,360 windows each from 202
 - **Pass rule:** lower end of the final return interval above zero with the 5% error split over the two coins, and still above zero return
   when the fill is taken one minute after the signal. A pass allows paper trading only.
 - **Known limits:** Coinbase stands in for the settlement index; both quotes are read at the same minute mark, which assumes no delay.
+
+### Crypto validation, 2026-12-06 to 12-15 (4 forecasts x 3 thresholds x 2 coins = 24 variants)
+- Data check on the fit period: every settlement agrees with the next window's strike, no irregular windows. Coinbase differs from the
+  strike by about 2.4 basis points around its recent average, which is noise the formula cannot remove.
+- No forecast beat the Kalshi midpoint. The formula alone was 0.5% (BTC) and 1.0% (ETH) worse on Brier score.
+- No variant with 100 trades had an interval above zero. Chosen by the rule: BTC price + formula + momentum over 4 cents
+  (+7.7%, -7.3% to +23.6%) and ETH formula alone over 4 cents (+9.5%, -8.0% to +27.7%).
