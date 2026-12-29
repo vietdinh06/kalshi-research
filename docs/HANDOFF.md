@@ -34,6 +34,8 @@ Read this first in a new or compacted chat. Update it at every milestone and bef
 - Trade verdicts are live on the Trades tab (`kalshiquant.verdict run`). Nothing has passed, so nothing can be good. The results-auditor is checking it.
 - Research under way: `weather`, `crypto_levels`, `economics`, `consistency`. Any pass must survive the results-auditor.
 - News watchlist (user request, inspired by market-pulse-ai) under way: `kalshiquant/news.py` and a News tab. Background information only until its own forward test.
+- Trading desks (user request): one play-money account per market type, `docs/AGENTS.md`. Signals ready: sports. In progress: NFL, crypto, weather, crypto_levels, economics.
+- The 20 repositories in the user's list: engines reviewed; AI-agent group under review.
 - `viet.txt` was moved unopened to `~/.kalshi-private/` with the user's approval. Never read it.
 
 ## Running in the background (started by Claude, approved by the user)
@@ -45,6 +47,7 @@ Read this first in a new or compacted chat. Update it at every milestone and bef
 ## Next steps
 1. Check that all four are running. If not, restart them with `nohup ... >> data/state/<name>.log 2>&1 &`.
 2. About 2027-01-12: write the resting-order plan in the experiment log, then test it on the recordings plus public trades.
+   The 3-second book recordings cannot give an exact queue position, so score a worst and a best case, let only the worst case pass, and drop block trades (`docs/repos/engines.md`).
 3. Crypto forward test: judge once per coin at 1,000 bets. Do not change `reports/crypto_frozen.json`.
 4. Test the NFL receiving-yards rule unchanged on games after 2026-12-29.
 5. Security review done (`docs/SECURITY_REVIEW.md`); size caps on downloads and a hashed lock file remain.

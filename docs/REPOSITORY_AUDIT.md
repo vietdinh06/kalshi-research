@@ -17,8 +17,9 @@ Scanners: Bandit, Semgrep (security-audit, secrets), Gitleaks 8.30.1, OSV-Scanne
 | ProsusAI/finbert (model) | 0bc2ac1 | CC BY-NC-SA 4.0 (non-commercial) | Offers `model.safetensors`, which holds only numbers, next to pickle files, which can run code. | Safetensors file only, at this commit, in a separate environment. |
 | janestreet/agent_skills | 45a7e47 | MIT | No findings. One skill file. | Not imported. |
 
-Not reviewed here: NautilusTrader (metadata only), Vibe-Trading (metadata only; the supplied notes report a critical advisory),
-and the remaining crypto, stock and DEX repositories in the posts, which are unrelated to Kalshi.
+The trading engines (kraken-cli, ccxt, NautilusTrader, freqtrade, Hummingbot, alpaca-mcp-server, jesse) were read at pinned commits on 2026-12-29: see
+[repos/engines.md](repos/engines.md). No sign of malware, but the large ones were only partly read and ccxt was not scanned. None is used.
+The AI-agent repositories from the same list are under review.
 
 ## What this project depends on
 Mainstream PyPI packages installed as wheels only, pinned in `requirements.lock`.
