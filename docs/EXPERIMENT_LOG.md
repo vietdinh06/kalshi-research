@@ -33,3 +33,24 @@
 - With seven market types tested, one false pass is possible by luck (up to about 16% if there is no edge anywhere).
 - Status: validation gives no evidence of an edge. The final test is run anyway, once, as planned.
 
+### Final test, 2026 week 10 onward, scored once on 2026-12-29
+| Market | Rule chosen in validation | Trades | Net | Return (95% range) | Passed |
+|---|---|---|---|---|---|
+| Game winner | model alone, over 2c | 69 | -$382 | -10.6% (-43.8% to +24.9%) | no |
+| Spread | model alone, over 2c | 101 | -$543 | -10.3% (-40.5% to +28.9%) | no |
+| Total points | model alone, over 2c | 89 | +$40 | +0.9% (-29.6% to +34.1%) | no |
+| Receptions | model alone, over 6c | 640 | -$3,713 | -11.1% (-21.6% to -0.1%) | no |
+| Receiving yards | model alone, over 4c | 903 | +$2,134 | +4.5% (-6.8% to +16.2%) | no |
+| Rushing yards | model alone, over 2c | 549 | -$2,228 | -7.8% (-23.1% to +7.7%) | no |
+| Passing yards | model alone, over 6c | 107 | -$850 | -15.2% (-44.3% to +17.7%) | no |
+| All | | 2,458 | -$5,543 | -4.3% (-11.0% to +2.9%) | no |
+
+- The model alone had a worse Brier score than the Kalshi midpoint in all seven types. Price + model never beat the midpoint with
+  an interval above zero (best: spread, +0.8%, -1.4% to +3.0%).
+- Receiving yards returned +4.5% in both validation and the final test. Neither interval excludes zero, and it is the best of seven,
+  so it is a lead to test on new weeks, not an edge.
+- Decision: no trades in any market type. The final weeks are used up; `evaluate --final` now refuses to run again.
+
+### First live scan, 2026-12-29
+- The price + model blend puts negative weight on the team ratings (spread -0.49), so its "fair value" moved away from both the price
+  and the model. Signals now show the Kalshi midpoint as best estimate for any type that failed, with the model beside it.

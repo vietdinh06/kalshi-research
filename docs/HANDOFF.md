@@ -17,13 +17,13 @@ Read this first in a new or compacted chat. Update it at every milestone and bef
 - LightGBM's CVE-2026-92786 is accepted: it needs a malicious model file, and none are ever loaded.
 
 ## Findings so far
-- Player models beat a weighted average by 3-5% in absolute error. Not yet compared with Kalshi prices.
-- Team ratings miss margins by 9.94 points on average against 9.48 for the sportsbook line, so no edge is expected on game winners.
+- NFL backtest is finished and the held-out weeks are used up. No market type passed. 2,458 held-out trades returned -4.3% (-11.0% to +2.9%).
+- Our models were less accurate than the Kalshi midpoint in all seven types. Details and flaws: `docs/EXPERIMENT_LOG.md`.
+- Receiving yards made +4.5% in both periods, but neither range excludes zero. Test it only on games after 2026-12-29.
+- The live scanner works (1,256 contracts priced) and makes no trades because nothing passed.
+- `evaluate --final` refuses to run again while `reports/results.json` is final. Do not remove that lock.
 
 ## Next steps
-1. When `ingest` prints DONE: run `.dataset`, then `.evaluate` (validation only). Check for bugs using validation only.
-2. Run the backtest-audit skill, then `.evaluate --final` exactly once. Record results in the experiment log, good or bad.
-3. Copy `data/state/results.json` to `reports/`, run `.scan`, check the website by screenshot, run tests, commit and push.
-4. Update phases with `kalshiquant.log`. Then consider other sports, using new held-out periods.
-
-If `ingest` is not running and did not print DONE in `data/state/ingest.log`, start it again: it resumes.
+1. Other sports: test whether Kalshi prices are biased by enough to beat fees. Write the plan and its own held-out period in the experiment log first.
+2. Collect new NFL weeks and test the receiving-yards rule on them unchanged.
+3. Missing docs from the master prompt: RESEARCH, DATA_DICTIONARY, MODEL_VALIDATION, RISK_POLICY, ROADMAP. Then the security review.

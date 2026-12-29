@@ -4,7 +4,7 @@ python -m kalshiquant.evaluate --final  also scores the held-out weeks, for the 
 import json, sys, time, warnings
 import numpy as np, pandas as pd
 from sklearn.linear_model import LogisticRegression
-from .config import DATA, STATE
+from .config import DATA, ROOT, STATE
 from .fees import fee
 warnings.filterwarnings("ignore")
 NAMES = {"KXNFLGAME": "Game winner", "KXNFLSPREAD": "Spread", "KXNFLTOTAL": "Total points", "KXNFLREC": "Receptions",
@@ -73,6 +73,10 @@ def score(te, p):
 
 
 def main(final=False):
+    lock = ROOT / "reports" / "results.json"
+    done = lock.exists() and json.loads(lock.read_text())["final"]
+    if final and done:
+        sys.exit("The held-out weeks were already scored. New ideas need new data.")
     q = load()
     rows, scores, chosen, curves = [], [], {}, []
     for s, name in NAMES.items():
@@ -133,7 +137,7 @@ def main(final=False):
     if final:
         out["tiles"] = [["Held-out trades", f"{out['pooled']['n']:,}"], ["Return on stake", f"{out['pooled']['roi']:+.1%}"], ["95% range", f"{out['pooled']['lo']:+.1%} to {out['pooled']['hi']:+.1%}"]] if "pooled" in out else []
     clean = json.loads(json.dumps(out), parse_constant=lambda x: None)
-    (STATE / "results.json").write_text(json.dumps(clean))
+    (STATE / ("validation.json" if done else "results.json")).write_text(json.dumps(clean))
 
 
 if __name__ == "__main__":

@@ -116,12 +116,14 @@ def main():
         for s, x in q[q.model.notna()].groupby("series"):
             h = hist[(hist.series == s) & hist.y.isin([0, 1])]
             c = chosen.get(s) or {}
-            kind = c.get("kind", "price + model")
-            fair = forecast(h, x, kind)
-            rng, ids = np.random.default_rng(5), h.game_id.unique()
-            by = {a: b for a, b in h.groupby("game_id")}
-            bs = np.array([forecast(pd.concat([by[z] for z in rng.choice(ids, len(ids))]), x, kind) for _ in range(20)])
-            lo, hi = np.percentile(bs, [5, 95], axis=0)
+            if c.get("passed"):
+                fair = forecast(h, x, c["kind"])
+                rng, ids = np.random.default_rng(5), h.game_id.unique()
+                by = {a: b for a, b in h.groupby("game_id")}
+                bs = np.array([forecast(pd.concat([by[z] for z in rng.choice(ids, len(ids))]), x, c["kind"]) for _ in range(20)])
+                lo, hi = np.percentile(bs, [5, 95], axis=0)
+            else:  # nothing beat the Kalshi price on held-out weeks, so the price itself is the best estimate
+                fair, lo, hi = x.mid.values, x.bid.values, x.ask.values
             for r, p, a, b in zip(x.itertuples(), fair, lo, hi):
                 ey, en = ev(p, r.ask), ev(1 - p, 1 - r.bid)
                 side, e = ("yes", ey) if ey >= en else ("no", en)
@@ -133,11 +135,11 @@ def main():
                         price, n = (r.ask, r.ask_n) if side == "yes" else (1 - r.bid, r.bid_n)
                         got, why = acct.buy(r.ticker, f"{NAMES[s]}: {r.yes_sub_title}", r.game_id, side, p if side == "yes" else 1 - p, price, n, r.ts, marks)
                         action = f"Paper bought {got} {side.upper()}" if got else f"No trade: {why}"
-                out.append(dict(ticker=r.ticker, title=f"{r.yes_sub_title} ({r.game_id[8:].replace('_', ' at ')})" if s != "KXNFLTOTAL" else f"{r.yes_sub_title} ({r.game_id[8:].replace('_', ' at ')})",
-                                series=NAMES[s], bid=r.bid, ask=r.ask, fair=float(p), lo=float(min(a, p)), hi=float(max(b, p)), ev=float(e), side=side, action=action, why=f"{r.why} (model alone {r.model:.0%})", kick_ts=r.kick_ts))
-    out.sort(key=lambda x: -x["ev"])
+                out.append(dict(ticker=r.ticker, title=f"{r.yes_sub_title} ({r.game_id[8:].replace('_', ' at ')})",
+                                series=NAMES[s], bid=r.bid, ask=r.ask, fair=float(p), lo=float(min(a, p)), hi=float(max(b, p)), ev=float(e), side=side, action=action, model=float(r.model), why=r.why, kick_ts=r.kick_ts))
+    out.sort(key=lambda x: (not x["action"].startswith("Paper"), x["kick_ts"], x["series"], x["title"]))
     ok = [NAMES[s] for s, v in chosen.items() if v and v.get("passed")]
-    note = f"Paper trades allowed in: {', '.join(ok)}." if ok else "No market type has passed the held-out test, so every line says No trade. Edges shown are model opinions, not recommendations."
+    note = f"Paper trades allowed in: {', '.join(ok)}." if ok else "No market type has passed the held-out test, so every line says No trade. Best estimate is the Kalshi midpoint, because our model was less accurate than it. Our model is shown for comparison only."
     (STATE / "opportunities.json").write_text(json.dumps(dict(ts=time.time(), rows=out, note=note)))
     a = acct.publish(marks)
     print(len(rows), "open contracts,", len(out), "priced,", sum(x["action"].startswith("Paper") for x in out), "paper trades, equity", round(a["equity"], 2))
