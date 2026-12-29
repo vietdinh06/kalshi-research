@@ -20,6 +20,7 @@ def claim(path, module):
     p = running(path, module)
     if p and p != os.getpid():
         return False
+    Path(path).parent.mkdir(parents=True, exist_ok=True)  # first run on a fresh copy
     Path(path).unlink(missing_ok=True)
     try:
         with open(path, "x") as f:  # fails if another copy got here first

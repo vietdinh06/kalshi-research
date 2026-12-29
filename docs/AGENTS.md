@@ -19,6 +19,7 @@ The main agent plans, hands out work, checks results, commits, pushes and talks 
 - Do not stop or restart the running recorder, crypto_live, server or caffeinate processes. The main agent does restarts.
 - All of these share one Kalshi rate limit. New downloads stay within the budget in the table below and back off on HTTP 429.
 - Independent slow steps run in parallel, but leave at least half the CPU cores free. No new packages without asking the main agent.
+- The main agent keeps `README.md` current. Say in your report if a result, command or tab in it has changed.
 - Do not push. Only market-research may commit, and only its own files by name (plans must be committed before outcomes are seen).
 - Need a change in someone else's file? Say so in the report.
 - Report back in under 300 words: what was done, what was checked with real output, what failed or was not checked.

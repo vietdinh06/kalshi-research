@@ -20,6 +20,9 @@ Research and paper trading only. There is no order-placing code, and `tests/test
 - `.venv/bin/python -m kalshiquant.verdict check TICKER yes|no [PRICE]`, `.verdict run`, `.verdict stop`: is a trade good, unproven or bad
 - `.venv/bin/python -m kalshiquant.log "title" "detail" [phase=status]` add to the dashboard log
 
+## README
+The user wants `README.md` kept current. Update its status date, results table, tab states and commands in the same commit as any change that affects them.
+
 ## Handoff
 `docs/HANDOFF.md` carries decisions and next steps between chats. Update it at every milestone and whenever context is getting long.
 Hooks save a live snapshot before compaction and load both into each new session.

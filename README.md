@@ -1,0 +1,92 @@
+# Kalshi research desk
+
+Tests whether public data can beat [Kalshi](https://kalshi.com) prices after fees, and shows the results on a local website. It uses paper money only and contains no code that can place an order.
+
+**Status on 2026-12-29: no proven edge, so no trade is rated good.**
+
+## Results so far
+
+Every test sets its rules first, then scores held-out data once, using real bid and ask prices and fees.
+
+| Market | Held-out bets | Return after fees | Range | Passed |
+|---|--:|--:|--:|---|
+| NFL (7 market types) | 2,458 | -4.3% | -11.0% to +2.9% | No |
+| NBA, NHL, college basketball, soccer (20 types) | 595 | -2.6% | -14.0% to +9.2% | No |
+| Bitcoin, up or down in 15 minutes | 174 | +11.3% | -12.5% to +45.2% | No |
+| Ethereum, up or down in 15 minutes | 466 | -11.8% | -26.5% to +4.9% | No |
+
+A result passes only if its whole range is above zero. Ranges are 95% for sports and 97.5% for crypto.
+
+**Being tested now:** daily high temperatures, hourly and daily crypto price levels, gas prices and economic releases, and Kalshi prices that contradict each other.
+
+## The website
+
+Runs at http://127.0.0.1:8765 and is reachable only from the same computer.
+
+| Tab | Shows | State |
+|---|---|---|
+| Trades | A verdict on each contract, and a box to check any Kalshi contract | Live |
+| NFL | Likeliest winners, all games, and trades ranked by chance or value, with price charts | Live |
+| Crypto | Live Bitcoin and Ethereum forecasts against Kalshi's price | Live |
+| Paper trading | Separate play-money accounts for NFL and crypto | Accounts not started |
+| News | Stories and sentiment for whatever is being tracked | Collector in progress |
+| Progress, Signals, Backtest, Repo audit | Build log, raw model output, test results, code reviewed | Live |
+
+What the verdicts mean:
+
+- **Good:** the market type passed its test and this price still leaves an edge after fees. A good trade can still lose.
+- **Unproven:** a formula likes it, but that formula has not beaten Kalshi. Not a reason to bet.
+- **Bad:** expected to lose money after fees.
+- **Unknown:** the price is old or data is missing.
+
+A likely winner is not automatically a good bet. A team with a 91.5% chance at 92¢ plus the fee has to win about 92.5% of the time to break even.
+
+## Setup
+
+Needs Python 3.13. Developed on macOS; good-trade alerts work only there.
+
+```bash
+python3.13 -m venv .venv
+.venv/bin/pip install --only-binary=:all: -r requirements.lock
+.venv/bin/python -m kalshiquant.fetch_nfl      # public NFL data
+.venv/bin/python -m pytest -q tests
+.venv/bin/python -m kalshiquant.server         # website
+```
+
+Downloaded data is not in the repository, so on a fresh copy most tabs start empty. Kalshi limits how fast price history can be downloaded; the NFL history took almost two hours.
+
+## Commands
+
+Run each with `.venv/bin/python -m`.
+
+| Command | Does |
+|---|---|
+| `kalshiquant.server` | Website |
+| `kalshiquant.verdict run` / `stop` | Keeps the verdicts up to date and sends alerts for good trades |
+| `kalshiquant.verdict check TICKER yes` | Checks one contract; add a price such as `0.55` if you like |
+| `kalshiquant.scan` | Prices open NFL contracts once |
+| `kalshiquant.record` / `record stop` | Records order books for later tests |
+| `kalshiquant.crypto_live run` / `stop` | Logs crypto forecasts before each result is known |
+
+Background programs do not restart after a reboot.
+
+## Safety
+
+- No account, API key or login is used. The Kalshi client can only read public market data.
+- A test fails if order-placing code is added anywhere in `kalshiquant/`.
+- Live trading would need the owner's approval and a separate security review.
+- Reviews have found no critical problems, which is not proof of safety. Open items are in the [security review](docs/SECURITY_REVIEW.md).
+
+## More detail
+
+| Read | For |
+|---|---|
+| [Experiment log](docs/EXPERIMENT_LOG.md) and [newer experiments](docs/experiments/) | Every plan and result, including failures and mistakes |
+| [Architecture](docs/ARCHITECTURE.md) and [data dictionary](docs/DATA_DICTIONARY.md) | How the parts fit together |
+| [Model validation](docs/MODEL_VALIDATION.md) | How the tests are judged |
+| [Risk policy](docs/RISK_POLICY.md) | Limits on the strict paper account |
+| [Research](docs/RESEARCH.md) and [roadmap](docs/ROADMAP.md) | Sources and what comes next |
+| [Repository audit](docs/REPOSITORY_AUDIT.md) | Outside code that was reviewed, and why none of it runs here |
+| [Agent team](docs/AGENTS.md) | How the work is divided |
+
+NFL data comes from [nflverse](https://github.com/nflverse/nflverse-data) (CC BY 4.0). This is a research project, not financial advice.

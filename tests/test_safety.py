@@ -71,3 +71,9 @@ def test_stop_finds_the_real_program(tmp_path):
         p.wait(5)
     finally:
         p.kill()
+
+
+def test_claim_works_on_a_fresh_copy(tmp_path):
+    f = tmp_path / "data" / "state" / "x.pid"
+    assert pid.claim(f, "server") and f.exists()
+    pid.release(f)
