@@ -58,3 +58,5 @@ at 08:00 UTC, not at these hours. DVOL is a 30-day measure and is assumed not to
 
 ### Amendments before any Kalshi price was downloaded
 - Ranges are tested on hourly events only, to stay within the request budget.
+- Before candles were joined to anything: 45 early-July ETH events were missed because the $20 strike grid runs 810, 830, not 800, 820. They were added by name.
+  The other missing events do not exist (Kalshi maintenance, Thursday 2 to 5 AM).

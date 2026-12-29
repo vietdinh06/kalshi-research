@@ -196,6 +196,27 @@ def aim(ev, coins):
     return ev
 
 
+def near(event, level, step):
+    """Name of the closest strike. The $20 grid used in early July 2026 runs 810, 830, 850."""
+    o = 10 if step == 20 else 0
+    return f"{event}-T{round((level + .01 - o) / step) * step + o - .01:.2f}"
+
+
+def topup():
+    """Adds early-July ETH events the first download missed because it assumed the wrong $20 grid."""
+    m, ev = (pd.read_parquet(DIR / f"{k}.parquet") for k in ("markets", "events"))
+    x = ev[~ev.event.isin(m.event) & (ev.coin == "ETH") & (ev.period == "final") & (ev.kind == "hourly")]
+    got = client().get("/historical/markets", tickers=",".join(near(r.event, r.level, 20) for r in x.itertuples()), limit=1000)["markets"]
+    a = pd.DataFrame([{c: g.get(c) for c in m.columns if c in g} | dict(event=g["event_ticker"]) for g in got]).merge(x, on="event")
+    for c in ("floor_strike", "cap_strike", "volume_fp", "settlement_value_dollars", "expiration_value"):
+        a[c] = pd.to_numeric(a.get(c)).astype("float64") if c in a else np.nan
+        m[c] = pd.to_numeric(m[c]).astype("float64")
+    a["off"] = (a.floor_strike - a.level).abs()
+    m = pd.concat([m, a[[c for c in m.columns if c in a]]]).drop_duplicates("ticker").sort_values("close")
+    m.to_parquet(DIR / "markets.parquet")
+    print("added", len(a), "of", len(x), "missing; largest distance", a.off.max())
+
+
 def fetch_markets():
     api, coins = client(), {c: Coin(c) for c in GRID}
     ev = aim(events(), coins)
@@ -210,7 +231,7 @@ def fetch_markets():
         want = []
         for r in g.itertuples():
             for s in GRID[r.coin]:
-                want.append((r.event, f"{r.event}-T{round((r.level + .01) / s) * s - .01:.2f}"))
+                want.append((r.event, near(r.event, r.level, s)))
                 if period == "recent" and s == GRID[r.coin][0]:
                     want.append((r.event, f"{r.event.replace('D-', '-', 1)}-B{int(r.level // s) * s + s // 2}"))
         for i in range(0, len(want), 100):
@@ -370,4 +391,4 @@ def final():
 
 if __name__ == "__main__":
     DIR.mkdir(exist_ok=True)
-    {"spot": lambda: fetch_spot(sys.argv[2]), "dvol": fetch_dvol, "strikes": fetch_strikes, "markets": fetch_markets, "candles": fetch_candles, "check": check, "final": final}[sys.argv[1]]()
+    {"spot": lambda: fetch_spot(sys.argv[2]), "dvol": fetch_dvol, "strikes": fetch_strikes, "markets": fetch_markets, "topup": topup, "candles": fetch_candles, "check": check, "final": final}[sys.argv[1]]()
