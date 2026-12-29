@@ -9,6 +9,8 @@ The main agent plans, hands out work, checks results, commits, pushes and talks 
 | paper-sim | Two aggressive play-money accounts, NFL and crypto | `kalshiquant/sim.py`, `tests/test_sim.py`, `docs/experiments/sim.md`, `data/sim/`, `data/state/sim.json` |
 | sports-desk | Live play-money signals for NBA, NHL and English soccer | `kalshiquant/sports_desk.py`, `tests/test_sports_desk.py`, `docs/experiments/sports_desk.md`, `reports/sports_frozen.json` |
 | scorecard | Grades every desk's forecasts against Kalshi's price | `kalshiquant/scorecard.py`, `tests/test_scorecard.py`, `data/state/scorecard.json`, `data/state/scorecard_settled.json` |
+| nfl-tuning | Makes the NFL forecasts more accurate | `kalshiquant/nfl_v2.py`, `tests/test_nfl_v2.py`, `docs/experiments/nfl_v2.md`, `reports/nfl_v2.json`, `data/nfl_v2/` |
+| crypto-tuning | Makes the BTC and ETH forecasts more accurate | `kalshiquant/crypto_v2.py`, `tests/test_crypto_v2.py`, `docs/experiments/crypto_v2.md`, `reports/crypto_v2.json`, `data/crypto_v2/` |
 | test-tools | Look-ahead check and luck test for research | `kalshiquant/luck.py`, `tests/test_luck.py`, `tests/test_lookahead.py` |
 | repo-review (two) | Reads outside repositories for ideas and risks, never runs them | `docs/repos/<group>.md` |
 | dashboard | The website | `web/`, `kalshiquant/server.py`, `tests/test_server.py` |
@@ -113,3 +115,10 @@ Weather page data, `data/state/weather.json`: `{ts, note, cities: [{city, statio
 `data/state/scorecard.json`: `{ts, desks: {<name>: {forecasts, events, our_error, kalshi_error, advantage, advantage_lo, advantage_hi, bets, roi, roi_lo, roi_hi, move_after: {"5", "15", "60"}, bets_needed, text}}}`
 - Errors are Brier scores on settled forecasts, resampled by event. `advantage` is the share by which our error is below Kalshi's (negative means worse). `move_after` is the average change of the midpoint in our favour, in dollars, that many minutes after a bet.
 - `bets_needed`: rough number of independent bets to detect a true 5% return. `text`: one plain sentence, such as "Too early to tell: 14 of about 2,500 bets".
+
+## Model tuning (user request, 2026-12-29)
+The user sees the 20 reviewed repositories as help for tuning our models, not as proof that they work. Use `docs/repos/*.md` and the pinned, unexecuted copies as a source of ideas, and write our own code.
+- Tune on accuracy, using only data the project has not reserved. NFL: games before 2026 week 10. Crypto: windows before 2026-12-16. Data after those dates has been used for a final score and may not guide any choice.
+- Log every variant tried, including the ones that failed. More variants means more lucky winners.
+- A tuned model is a new version. It never replaces the frozen forward test or the running play-money rules without a decision by the main agent, and it is judged on games and windows that happen after it is frozen.
+- Beating our old model is useful. Only beating Kalshi's price on new data counts as an edge.
