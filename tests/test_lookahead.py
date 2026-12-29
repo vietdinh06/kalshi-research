@@ -225,7 +225,6 @@ def test_weather_forecast(monkeypatch, weather, leak):
     verdict(moved(a, b, ["ticker", "when"], ["f", "mu", "k", "pm"]), leak)
 
 
-@pytest.mark.xfail(raises=AttributeError, reason="weather.quotes crashes on its second pass (both tables have end_ts); remove this mark once fixed")
 def test_weather_quotes(monkeypatch, weather, leak):
     day, cut, _ = weather
     if len(list((W.DIR / "quotes").glob("*.parquet"))) < 700:

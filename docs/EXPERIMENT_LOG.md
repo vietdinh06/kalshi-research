@@ -165,3 +165,16 @@ Forecast error was level with Kalshi's (0.1% better, -0.9% to +1.1%). The rule b
 ## Daily gas prices: scored 2026-12-29, not passed
 Plan and full result: `docs/experiments/economics.md`. 76 held-out bets returned -0.6% (99% range -17.0% to +15.8%), and it missed the 100-bet minimum.
 Error was 1.8% worse than Kalshi's. The forecast alone made +29.6% in validation and lost 57% in the final test. Other economic series have too few releases.
+
+## Crypto formula version 2, 2026-12-29: gain not confirmed
+16 logged variants, one chosen (number 14: high-low and fast volatility, no built-in direction). On 6 to 15 December, scored once, it beat the old formula by
++0.18% in log loss (-0.17% to +0.51%), and was worse than Kalshi's price by 0.59% (-1.17% to -0.01%). It will be logged beside the old one on future windows only.
+Details: `docs/experiments/crypto_v2.md`.
+
+## Contradictory Kalshi prices, 2026-12-29: none after fees
+25 sweeps in 80 minutes over about 148,000 active markets. 2 proven candidates in the listing, 0 profitable in live books. Each group was seen once every
+192 seconds on one afternoon, so contradictions lasting seconds were mostly missed. Details: `docs/experiments/consistency.md`.
+
+## Cached Kalshi quotes, found 2026-12-29
+`/markets` and `/markets/{ticker}` serve prices roughly 8 to 20 seconds old (small sample). `/markets/orderbooks` does not. The crypto forward test logged cached
+quotes from its start, so its rows up to the fix are kept but judged separately. Play-money fills always used the order book.

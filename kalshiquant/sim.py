@@ -1,15 +1,15 @@
-"""Two play-money accounts, NFL and crypto, that bet our own formulas against live Kalshi prices. Public data, no real orders.
-python -m kalshiquant.sim run | stop | once [--data DIR]
+"""Play-money accounts, one per desk, that bet our own formulas against live Kalshi prices. Public data, no real orders.
+kalshiquant.desks runs them. `python -m kalshiquant.sim stop` stops the older loop that ran only NFL and crypto.
 
 Rules: docs/experiments/sim.md. data/sim/<account>.jsonl is the record; everything else is rebuilt from it."""
-import fcntl, json, math, os, signal, sys, threading, time
+import json, math, os, sys, time
 from datetime import datetime
 from pathlib import Path
 import httpx
 from . import pid
 from . import verdict as V
 from .board import GAME, STAT, describe
-from .config import API, DATA, STATE
+from .config import API, STATE
 from .crypto import COINS, MINUTES
 from .crypto_live import RULE
 from .fees import ev, fee
@@ -18,15 +18,18 @@ from .kalshi import PUBLIC, Kalshi
 START, BUST, QUOTE_S, LOW, HIGH = 5000.0, 50.0, 5, .03, .97
 RULES = {
     "nfl": dict(edge=.05, spread=.10, gap=.25, drift=.05, kelly=.5, bet=.025, event=.075, open=.90, every=300, scan_s=2700, before_s=300),
-    "crypto": dict(edge=.02, spread=.05, gap=.20, drift=.01, kelly=.5, bet=.03, event=.05, open=.90, every=60, mark_s=20, fresh_s=5)}
-NAME = {"nfl": "NFL", "crypto": "Crypto"}
+    "crypto": dict(edge=.02, spread=.05, gap=.20, drift=.01, kelly=.5, bet=.03, event=.05, open=.90, every=60, mark_s=20, fresh_s=5),
+    "sports": dict(edge=.01, spread=.10, gap=.25, drift=.01, flat=True, bet=.02, event=.08, open=.90, every=300, fresh_s=180),
+    "weather": dict(edge=.02, spread=.10, gap=.25, drift=.01, kelly=.5, bet=.02, event=.02, open=.50, every=300, fresh_s=900),
+    "crypto_levels": dict(edge=.04, spread=.05, gap=.25, drift=.01, kelly=.5, bet=.03, event=.05, open=.50, every=300, fresh_s=10),
+    "economics": dict(edge=.02, spread=.10, gap=.25, drift=.01, kelly=.5, bet=.04, event=.08, open=.60, every=300, fresh_s=900, low=.05)}
+NAME = {"nfl": "NFL", "crypto": "Crypto", "sports": "Sports", "weather": "Weather", "crypto_levels": "Crypto price levels", "economics": "Economics"}
 TEXT = {
     "nfl": "Bets our own NFL model against the live Kalshi price whenever it sees more than 5 cents of edge after fees. This model lost to Kalshi in testing; the bets are here to show what that looks like.",
     "crypto": "Bets our frozen BTC and ETH formulas against the live 15-minute Kalshi price whenever they see more than 2 cents of edge after fees. Neither formula passed its test."}
 NOTE = {
     "nfl": "Play money. The model behind these bets was less accurate than Kalshi's price in testing, where its bets returned -4.3%, so expect losses. Up to 2.5% of the account per bet and 7.5% per game.",
     "crypto": "Play money. In testing the BTC rule returned +11.3% and the ETH rule -11.8%, both too uncertain to trust, and this account bets more often than those rules did. Up to 3% of the account per bet and 5% per 15-minute window."}
-stop = threading.Event()
 stamp = lambda s: datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
 cents = lambda x: f"{100 * x:.1f}".removesuffix(".0")
 
@@ -67,6 +70,20 @@ class Quotes(Kalshi):
         return out
 
 
+def append(path, rows, sync=False):
+    """Add whole lines. A line cut off by a crash is closed first, so it cannot swallow the next one."""
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "ab+") as f:
+        if f.tell():
+            f.seek(-1, 2)
+            if f.read(1) != b"\n":
+                f.write(b"\n")
+        f.write(b"".join(json.dumps(x, allow_nan=False).encode() + b"\n" for x in rows))
+        f.flush()
+        if sync:
+            os.fsync(f.fileno())
+
+
 # ---------- the account ----------
 class Account:
     """State is a replay of the log. record() saves a line to disk before it changes anything."""
@@ -84,25 +101,18 @@ class Account:
                     continue
                 self.apply(e)
 
-    def begin(self, now):
+    def begin(self, now, text=None):
+        """Open the account, or note a change of rules. `text` is the desk's own rule and note; NFL and crypto have theirs above."""
         if self.started is None:
             self.record(dict(type="start", ts=now, amount=START))
             self.record(dict(type="point", ts=now, equity=START, marks={}))
-        rules = json.loads(json.dumps(self.R | dict(text=TEXT[self.name])))
+        rules = json.loads(json.dumps(self.R | (text or dict(text=TEXT[self.name]))))
         if self.rules != rules:
             self.record(dict(type="rules", ts=now, rules=rules))
 
     def record(self, e):
         try:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            with open(self.path, "ab+") as f:
-                if f.tell():
-                    f.seek(-1, 2)
-                    if f.read(1) != b"\n":
-                        f.write(b"\n")
-                f.write(json.dumps(e, allow_nan=False).encode() + b"\n")
-                f.flush()
-                os.fsync(f.fileno())
+            append(self.path, [e], sync=True)
         except OSError as x:  # unsure what reached the disk, so stop; a restart replays the file
             raise SystemExit(f"Could not write {self.path}: {x}")
         self.apply(e)
@@ -162,7 +172,8 @@ class Account:
         """Whole contracts to buy. Every limit is a share of current equity, so a loss can only shrink it."""
         R, eq = self.R, self.equity
         c = price + .07 * price * (1 - price)
-        room = min(R["kelly"] * (chance - c) / (1 - c) * eq, R["bet"] * eq, R["event"] * eq - self.events.get(event, 0.0),
+        kelly = math.inf if R.get("flat") else R["kelly"] * (chance - c) / (1 - c) * eq
+        room = min(kelly, R["bet"] * eq, R["event"] * eq - self.events.get(event, 0.0),
                    R["open"] * eq - sum(b["cost"] for b in self.open.values()), self.cash)
         q = min(int(max(0.0, room) / c), int(shown))
         while q > 0 and q * price + fee(price, q) > room:
@@ -213,10 +224,10 @@ class Account:
         eq, net = self.equity, [b["net"] for b in self.closed]
         show = lambda b: {k: v for k, v in b.items() if k not in ("event", "group", "quote_ts", "shown")}
         realized, unrealized = sum(net), sum(b["value"] - b["cost"] for b in self.open.values())
-        return dict(name=NAME[self.name], rule=TEXT[self.name], start=START, started=self.started, cash=round(self.cash, 2), equity=round(eq, 2),
+        return dict(name=NAME[self.name], rule=(self.rules or {}).get("text", ""), start=START, started=self.started, cash=round(self.cash, 2), equity=round(eq, 2),
                     pnl=round(eq - self.put_in, 2), pnl_pct=(eq - self.put_in) / self.put_in, realized=round(realized, 2), unrealized=round(unrealized, 2),
                     fees=round(sum(b["fee"] for b in self.bets.values()), 2), bets=len(self.bets), wins=sum(n > 0 for n in net), losses=sum(n < 0 for n in net),
-                    staked=round(sum(b["cost"] for b in self.bets.values()), 2), worst_drop=self.worst, busts=self.busts, put_in=round(self.put_in, 2), note=NOTE[self.name],
+                    staked=round(sum(b["cost"] for b in self.bets.values()), 2), worst_drop=self.worst, busts=self.busts, put_in=round(self.put_in, 2), note=NOTE.get(self.name) or (self.rules or {}).get("note", ""),
                     curve=thin(self.curve, now), open=[show(b) for b in sorted(self.open.values(), key=lambda b: (b["closes"], b["ts"]))],
                     closed=[show(b) for b in self.closed[-200:]][::-1])
 
@@ -245,7 +256,7 @@ def offer(p, q, R):
     if ask - bid > R["spread"] + 1e-9 or abs(p - mid) > R["gap"]:
         return None
     sides = [dict(side=s, chance=c, price=round(x, 6), shown=n, mid=mid, edge=c - x - .07 * x * (1 - x))
-             for s, c, x, n in (("yes", p, ask, q.get("ask_n", 0)), ("no", 1 - p, 1 - bid, q.get("bid_n", 0))) if LOW <= round(x, 6) <= HIGH]
+             for s, c, x, n in (("yes", p, ask, q.get("ask_n", 0)), ("no", 1 - p, 1 - bid, q.get("bid_n", 0))) if R.get("low", LOW) <= round(x, 6) <= 1 - R.get("low", LOW)]
     best = max(sides, key=lambda o: o["edge"], default=None)
     return best if best and best["edge"] > R["edge"] else None
 
@@ -287,10 +298,24 @@ def crypto_signals(d, now):
     return sorted(out, key=lambda s: (-s["edge"], s["ticker"]))
 
 
-# ---------- the loop ----------
+def desk_signals(name, d, now):
+    """The rows of any other desk that its account's rules would bet, largest edge first. One bet per group, or per event if the desk names none."""
+    R, out = RULES[name], []
+    for x in (d or {}).get("rows", []):
+        if not 0 <= now - x["forecast_ts"] <= R["fresh_s"] or not 0 <= now - x["quote_ts"] <= R["fresh_s"]:
+            continue
+        last = min(x["forecast_ts"] + R["fresh_s"], x["quote_ts"] + R["fresh_s"], x["closes"] - 60, x.get("starts") or math.inf)
+        if now < last and (o := offer(x["chance"], x, R)):
+            say = lambda s, y=x["plain"], n=x.get("plain_no") or f"Not: {x['plain']}": y if s == "yes" else n
+            out.append(dict(ticker=x["ticker"], title=x["title"], p=x["chance"], side=o["side"], saw=(x["bid"], x["ask"]), made=x["forecast_ts"], asof=min(x["forecast_ts"], x["quote_ts"]),
+                            edge=o["edge"], event=str(x["event"]), group=str(x.get("group") or x["event"]), last=last, closes=x["closes"], why=x["why"], plain=say))
+    return sorted(out, key=lambda s: (-s["edge"], s["ticker"]))
+
+
+# ---------- one pass ----------
 def revalue(a, api, now):
     """Fresh bids for the open bets, then a chart point. A failed request raises, so no made-up point is added."""
-    live = [b for b in a.open.values() if a.name == "nfl" or now < b["closes"]]
+    live = [b for b in a.open.values() if a.name != "crypto" or now < b["closes"]]
     q, marks = api.books([b["ticker"] for b in live]) if live else {}, {}
     for b in live:
         x = q.get(b["ticker"])
@@ -302,16 +327,20 @@ def revalue(a, api, now):
     a.point(time.time(), marks)
 
 
-def nfl_bets(a, api, opps):
-    room = lambda s: s["group"] not in a.groups and a.events.get(s["event"], 0) < (a.R["event"] - .2 * a.R["bet"]) * a.equity
+def shortlist(a, signals):
+    """Signals the account still has room for, with a spare per group in case the first choice has moved."""
     if sum(b["cost"] for b in a.open.values()) > (a.R["open"] - .2 * a.R["bet"]) * a.equity:
         return []
     s, per = [], {}
-    for x in nfl_signals(opps, time.time()):
+    for x in signals:
         per[x["group"]] = per.get(x["group"], 0) + 1
-        if room(x) and per[x["group"]] <= 2:  # a spare in case the first choice has moved
+        if x["group"] not in a.groups and a.events.get(x["event"], 0) < (a.R["event"] - .2 * a.R["bet"]) * a.equity and per[x["group"]] <= 2:
             s.append(x)
-    s = s[:100]
+    return s[:100]
+
+
+def nfl_bets(a, api, opps):
+    s = shortlist(a, nfl_signals(opps, time.time()))
     if not s:
         return []
     m = api.markets([x["ticker"] for x in s])
@@ -333,86 +362,13 @@ def crypto_bets(a, api, live):
     return [b for x in s if isinstance(b := a.buy(x, q.get(x["ticker"])), dict)]
 
 
-class Sim:
-    def __init__(self, folder, out):
-        self.out = Path(out)
-        self.acc = {n: Account(n, folder) for n in RULES}
-        self.due = {n: 0.0 for n in RULES}
-        self.api, self.check, self.wrote, self.errors = Quotes(), 0.0, 0.0, 0
-
-    def attempt(self, label, f, *a):
-        try:
-            return f(*a)
-        except Exception as e:  # keep going after a failed request, but show it
-            self.errors += 1
-            print(time.strftime("%F %T"), label, type(e).__name__, str(e)[:200], flush=True)
-
-    def settle(self, a, due):
-        if due:
-            a.settle(self.api.markets([b["ticker"] for b in due]), time.time())
-
-    def step(self, everything=False):
-        n, c, now, changed = self.acc["nfl"], self.acc["crypto"], time.time(), False
-        done = lambda: self.attempt("crypto settle", self.settle, c, [b for b in c.open.values() if time.time() > b["closes"] + 5])
-        if self.attempt("crypto bets", crypto_bets, c, self.api, V.load(V.VIEW)):
-            c.point(time.time(), {})  # the chart shows the fee and spread at once
-            changed = True
-        quiet = everything or now % 60 > 21  # the first seconds of a minute are kept free for crypto bets
-        if quiet and now >= self.check:
-            self.check, k = now + 20, len(c.closed)
-            done()
-            changed |= len(c.closed) > k
-        if quiet and now >= self.due["crypto"]:
-            self.due["crypto"], changed = now // 60 * 60 + 60, True
-            self.attempt("crypto value", revalue, c, self.api, now)
-        # the NFL pass takes about 10 seconds, so it must end before the next minute starts
-        if everything or time.time() >= self.due["nfl"] and 22 < time.time() % 60 <= 45:
-            self.due["nfl"], changed = now + n.R["every"] - 20, True
-            self.attempt("nfl settle", self.settle, n, list(n.open.values()))
-            self.attempt("nfl value", revalue, n, self.api, now)
-            if self.attempt("nfl bets", nfl_bets, n, self.api, V.load(V.OPPS)):
-                n.point(time.time(), {})
-        if changed or now - self.wrote > 15:
-            self.publish()
-
-    def publish(self):
-        now = self.wrote = time.time()
-        tmp = self.out.with_suffix(".tmp")
-        tmp.write_text(json.dumps(dict(ts=now, errors=self.errors, accounts={k: a.view(now) for k, a in self.acc.items()}), allow_nan=False))
-        tmp.replace(self.out)
-
-
-def main(cmd, folder=None):
-    folder, state = (Path(folder), Path(folder)) if folder else (DATA / "sim", STATE)
-    mine = state / "sim.pid"
-    if cmd == "stop":
-        return print("stopping" if pid.stop(mine, "sim") else "not running")
-    folder.mkdir(parents=True, exist_ok=True)
-    with open(folder / "lock", "w") as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)  # two writers could double-bet
-        except OSError:
-            sys.exit("Already running.")
-        if not pid.claim(mine, "sim"):
-            sys.exit("Already running.")
-        try:
-            for s in (signal.SIGTERM, signal.SIGINT):
-                signal.signal(s, lambda *_: stop.set())
-            sim = Sim(folder, state / "sim.json")
-            for a in sim.acc.values():
-                a.begin(time.time())
-            if cmd == "once":
-                return sim.step(everything=True)
-            while not stop.is_set():
-                sim.step()
-                stop.wait(1)
-            sim.publish()
-        finally:
-            pid.release(mine)
+def desk_bets(a, api, d):
+    s = shortlist(a, desk_signals(a.name, d, time.time()))
+    q = api.books([x["ticker"] for x in s]) if s else {}
+    return [b for x in s if isinstance(b := a.buy(x, q.get(x["ticker"])), dict)]
 
 
 if __name__ == "__main__":
-    a = sys.argv[1:]
-    if not a or a[0] not in ("run", "stop", "once") or a[1:] and (len(a) != 3 or a[1] != "--data"):
-        sys.exit(__doc__)
-    main(a[0], a[2] if len(a) == 3 else None)
+    if sys.argv[1:] != ["stop"]:
+        sys.exit("The accounts now run with: python -m kalshiquant.desks run")
+    print("stopping" if pid.stop(STATE / "sim.pid", "sim") else "not running")

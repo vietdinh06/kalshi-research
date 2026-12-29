@@ -6,7 +6,7 @@ The main agent plans, hands out work, checks results, commits, pushes and talks 
 |---|---|---|
 | trade-verdict | Says whether a trade is good, unproven or bad, and alerts on good ones | `kalshiquant/verdict.py`, `tests/test_verdict.py`, `data/state/verdicts.json`, `data/live/verdicts.jsonl` |
 | trade-verdict (also) | NFL ranking and price history for charts | `kalshiquant/board.py`, `tests/test_board.py` |
-| paper-sim | Two aggressive play-money accounts, NFL and crypto | `kalshiquant/sim.py`, `tests/test_sim.py`, `docs/experiments/sim.md`, `data/sim/`, `data/state/sim.json` |
+| paper-sim | One play-money account per trading desk | `kalshiquant/desks.py`, `kalshiquant/sim.py`, `tests/test_desks.py`, `tests/test_sim.py`, `docs/experiments/sim.md`, `data/sim/`, `data/state/sim.json` |
 | sports-desk | Live play-money signals for NBA, NHL and English soccer | `kalshiquant/sports_desk.py`, `tests/test_sports_desk.py`, `docs/experiments/sports_desk.md`, `reports/sports_frozen.json` |
 | scorecard | Grades every desk's forecasts against Kalshi's price | `kalshiquant/scorecard.py`, `tests/test_scorecard.py`, `data/state/scorecard.json`, `data/state/scorecard_settled.json` |
 | nfl-tuning | Makes the NFL forecasts more accurate | `kalshiquant/nfl_v2.py`, `tests/test_nfl_v2.py`, `docs/experiments/nfl_v2.md`, `reports/nfl_v2.json`, `data/nfl_v2/` |
@@ -100,7 +100,7 @@ Open bets are valued at the price they could be sold for now. Every bet and sett
 | `economics` | gas prices and releases | market-research (economics) |
 | `sports` | rules chosen in the other-sports test | sports-desk |
 
-A desk module offers `signals() -> {ts, name, rule, note, every, rows: [row...]}` and only reads public data:
+A desk module is named `<desk>_desk.py` (NFL and crypto are inside `desks.py`). It offers `signals() -> {ts, name, rule, note, every, rows: [row...]}` and only reads public data:
 - row: `ticker, title, plain, chance` (that YES wins)`, bid, ask, quote_ts, forecast_ts, event` (bets sharing one outcome)`, closes, why`
 - `every`: seconds between calls. Rows that cannot be forecast are left out, never guessed.
 

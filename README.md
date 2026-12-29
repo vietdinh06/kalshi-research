@@ -17,9 +17,13 @@ Every test sets its rules first, then scores held-out data once, using real bid 
 | Bitcoin and Ethereum price levels, hourly and 5 PM | 174 | -3.0% | -22.5% to +20.5% | No |
 | Daily US gas prices | 76 | -0.6% | -17.0% to +15.8% | No |
 
+We also scanned about 148,000 open Kalshi markets, 25 times over 80 minutes, for prices that contradict each other. None left a profit after fees.
+
 A result passes only if its whole range is above zero. Ranges are 95% for sports, 97.5% for the 15-minute markets and 99% for price levels and gas.
 
-**Being tested now:** daily high temperatures, and Kalshi prices that contradict each other.
+**Being tested now:** daily high temperatures, and a retuned NFL model.
+
+A retuned Bitcoin and Ethereum formula was only 0.18% more accurate than the old one on held-out data (range -0.17% to +0.51%), so the gain is not confirmed. Kalshi's price is still more accurate.
 
 ## The website
 
@@ -68,7 +72,7 @@ Run each with `.venv/bin/python -m`.
 | `kalshiquant.verdict run` / `stop` | Keeps the verdicts up to date and sends alerts for good trades |
 | `kalshiquant.verdict check TICKER yes` | Checks one contract; add a price such as `0.55` if you like |
 | `kalshiquant.scan` | Prices open NFL contracts once |
-| `kalshiquant.sim run` / `stop` | Runs the play-money accounts, which bet without having passed a test |
+| `kalshiquant.desks run` / `stop` | Runs the play-money accounts, which bet without having passed a test |
 | `kalshiquant.scorecard once` | Grades every forecast against Kalshi's price |
 | `kalshiquant.record` / `record stop` | Records order books for later tests |
 | `kalshiquant.crypto_live run` / `stop` | Logs crypto forecasts before each result is known |

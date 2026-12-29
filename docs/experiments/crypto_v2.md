@@ -115,8 +115,35 @@ No further variants after these.
 
 - Counting all 16 tries, luck alone gives a best variant this good about 0.1% to 0.4% of the time. The gain is probably real, and it is very small.
 - **Chosen: number 14.** Number 15 scored lowest, but neither 14 nor 16 is clearly worse (14 trails 15 by 0.04%, range -0.03% to +0.12%), and the rule
-  takes the simplest. Number 14 saves 27 numbers a coin, 16 about 210.
+  takes the simplest. Number 14 saves about 30 numbers a coin, 16 about 210.
 
 ### Fixed before the confirmation run
 - Old and new are both fitted on data before 2026-12-06: the old one on 23 days, the new one on all history.
 - Old against new is judged on every forecast in the block. Kalshi's price and the blend are compared on the rows with a usable quote.
+
+### Confirmation, 2026-12-06 to 12-15, scored once on 2026-12-29: not confirmed
+Every forecast in the block (9,500 in 1,900 windows):
+
+| | Log loss | Brier | Calibration slope |
+|---|---|---|---|
+| Old | 0.44483 | 0.14846 | 1.03 |
+| New | 0.44402 | 0.14818 | 1.00 |
+
+New over old: +0.18% (-0.17% to +0.51%). The size matches development, but the range includes zero, so by the rule it is **not confirmed**.
+
+Rows with a usable quote (9,309), against Kalshi's price (log loss 0.45039, Brier 0.15038):
+
+| | Log loss | Gain over Kalshi | Brier gain over Kalshi |
+|---|---|---|---|
+| Old | 0.45389 | -0.78% (-1.44% to -0.16%) | -0.75% (-1.39% to -0.13%) |
+| New | 0.45306 | -0.59% (-1.17% to -0.01%) | -0.55% (-1.14% to +0.05%) |
+| Price + new (exploratory) | 0.45093 | -0.12% (-0.33% to +0.07%) | -0.16% (-0.39% to +0.06%) |
+
+By coin, log loss, new against Kalshi: BTC -0.23% (-0.92% to +0.42%), ETH -0.97% (-1.84% to -0.08%).
+**Kalshi's price is still the better forecast, and adding the formula to it did not help.**
+
+### Frozen version and how to judge it
+- `reports/crypto_v2.json`: number 14, refitted on everything before 2026-12-16. `crypto_v2.live(feed, minute, mid)` takes the feed of `crypto_live.py`.
+- Judge "formula v2" against "formula alone" of version 1, on the same rows, by log loss with six-hour blocks. Pass: the 95% range is above zero.
+- Length, fixed now: **8 weeks of windows after logging starts, scored once.** At this noise, a gain of 0.2% needs about 53 days for an 80% chance of showing.
+- Also report both against Kalshi's price. Only beating that price would be an edge.

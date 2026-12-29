@@ -1,7 +1,8 @@
 # Play-money simulation: rules fixed on 2026-12-29, before the first bet
 
-Two separate $5,000 accounts, NFL and crypto. Play money and public prices only: nothing here can place a real order.
-The limits in `kalshiquant/risk.py` do not apply here, at the user's request. Code: `kalshiquant/sim.py`.
+Separate $5,000 accounts, one per trading desk. NFL and crypto came first; the other desks are described under "More desks".
+Play money and public prices only: nothing here can place a real order. The limits in `kalshiquant/risk.py` do not apply here, at the user's
+request. Code: `kalshiquant/sim.py` (accounts and rules) and `kalshiquant/desks.py` (the program that runs them).
 
 **Expect losses.** Neither formula passed its held-out test. The NFL model was less accurate than the Kalshi price and its test bets
 returned -4.3% (-11.0% to +2.9%). The frozen crypto rules returned +11.3% for BTC (-12.5% to +45.2%) and -11.8% for ETH, with a stricter 4-cent
@@ -34,7 +35,7 @@ cut-off than the one used here. Nothing in this simulation can turn a verdict "g
 - Left out: a bid or offer more than 1 cent away from the one stored with the forecast, and a gap to the midpoint over 20 cents.
 - Every bet records the forecast's age, the age of its inputs, and the bid and offer it saw.
 
-## Stake
+## Stake for NFL and crypto
 Half Kelly: 0.5 x (chance - cost) / (1 - cost) x equity, where cost is price plus fee. Then the smallest of these limits:
 
 | | one bet | one shared outcome | everything open |
@@ -44,6 +45,29 @@ Half Kelly: 0.5 x (chance - cost) / (1 - cost) x equity, where cost is price plu
 
 - A bet under a fifth of the one-bet limit is skipped, so leftovers do not become dust.
 - Stakes are a share of current equity, so a loss makes the next stake smaller and never larger. Nothing looks at past wins or losses.
+
+## More desks: rules fixed on 2026-12-29, before any of them had bet
+An account opens with its own $5,000 the first time its desk answers, whatever the other accounts have done. "Every bet" and "Bookkeeping" apply to all.
+
+| Desk | Edge over | Widest spread | Forecast and its quote at most | Stake | One bet | One event | Everything open |
+|---|---|---|---|---|---|---|---|
+| Sports | 1 cent | 10 cents | 3 minutes old | flat | 2% of equity | 8% | 90% |
+| Weather | 2 cents | 10 cents | 15 minutes | half Kelly | 2% | 2% | 50% |
+| Crypto price levels | 4 cents | 5 cents | 10 seconds | half Kelly | 3% | 5% | 50% |
+| Economics | 2 cents | 10 cents | 15 minutes | half Kelly | 4% | 8% | 60% |
+
+- Edge cut-offs are the ones each desk's own test names. Economics pays only 5 to 95 cents, also from its test.
+- For all four: the bid and offer must be within 1 cent of the ones the forecast saw, and a gap to the midpoint over 25 cents is left out.
+- One bet per `group` named by the desk, or per event if it names none, largest edge first. No bet after the event starts.
+- **Sports is flat, not Kelly.** Its Premier League curves rest on about 40 games and show the largest edges, so Kelly would put the most money on the
+  weakest evidence. A flat share also keeps the return comparable with its test, which staked the same amount on every bet.
+- Weather has a low total because one front can move many cities at once. Crypto levels has one because BTC, ETH and neighbouring hours move together.
+
+## Forecast logs
+Every usable forecast goes to `data/live/desk_<name>.jsonl` before its outcome, bet or not, once per ticker and `forecast_ts`. A forecast whose chance and prices
+moved less than half a cent since the last logged one is skipped for up to 6 hours, except for contracts with an open bet. A log stops at 100 MB,
+or when the disk has under 20 GB free. NFL rows use the re-quote closest to the scan, within 5 minutes, because the scan does not save when it read each price.
+NFL and crypto bets do not use these rows; they follow the rules above, unchanged.
 
 ## Bookkeeping
 - `data/sim/<account>.jsonl` is append-only and holds starts, rules, bets, settlements, busts and chart points. Each line is saved to disk before it counts.
