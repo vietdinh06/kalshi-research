@@ -16,3 +16,20 @@
 - **Known limitation:** candles show the top quote, not its size, so $50 fills are assumed.
 
 ## Results
+
+### Validation, 2026 weeks 1-9 (7 market types x 3 forecasts x 3 thresholds = 63 variants tried)
+- No forecast beat the Kalshi midpoint on Brier score with a 95% interval above zero. The models alone were worse by 2.6% to 8.4%.
+- No variant had a return interval above zero. The best were receptions, model alone, over 6 cents: +7.6% [-5.4%, +20.2%],
+  and receiving yards, model alone, over 4 cents: +4.5% [-7.6%, +16.9%].
+- Without its best week, the receiving yards profit turns into a loss and the receptions profit falls from $2,565 to $784.
+
+### Audit, written before the final weeks were scored
+- Settlements agree with NFL statistics on all 17,835 matched prop contracts outside the final weeks. No game is in two periods.
+  Quotes are at least one hour old at kickoff. Trades pay the ask plus exact fees. Intervals resample games.
+- Flaw, favours the model: the features use the sportsbook spread and total from the schedule file, which are closing lines
+  and may be set after the one-hour decision time.
+- Flaw, probably favours the model: contracts on players without an offensive snap have no forecast, so they are left out. A live trader
+  could not know that. About 2.4% of prop contracts have no forecast; about 1% settled at a fraction. The rest are mostly name mismatches.
+- With seven market types tested, one false pass is possible by luck (up to about 16% if there is no edge anywhere).
+- Status: validation gives no evidence of an edge. The final test is run anyway, once, as planned.
+
