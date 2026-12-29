@@ -1,0 +1,232 @@
+{
+ "ts": 1798584649.329342,
+ "final": true,
+ "period": "final test",
+ "scores": [
+  {
+   "when": "evening",
+   "kind": "recalibrated price",
+   "n": 8936,
+   "events": 1780,
+   "days": 89,
+   "market": 0.11273947235899733,
+   "ours": 0.11263575824331944,
+   "gain": 0.0009199450157761913,
+   "lo": -0.001395538908344736,
+   "hi": 0.003301434383354907
+  },
+  {
+   "when": "evening",
+   "kind": "model alone",
+   "n": 8936,
+   "events": 1780,
+   "days": 89,
+   "market": 0.11273947235899733,
+   "ours": 0.14601784701953918,
+   "gain": -0.2951794430487773,
+   "lo": -0.3300718162667839,
+   "hi": -0.26186721465966417
+  },
+  {
+   "when": "evening",
+   "kind": "price + model",
+   "n": 8936,
+   "events": 1780,
+   "days": 89,
+   "market": 0.11273947235899733,
+   "ours": 0.11268703690460086,
+   "gain": 0.00046510288986900683,
+   "lo": -0.0016303067234401357,
+   "hi": 0.0026502628014149197
+  },
+  {
+   "when": "morning",
+   "kind": "recalibrated price",
+   "n": 6822,
+   "events": 1761,
+   "days": 89,
+   "market": 0.12675738419818236,
+   "ours": 0.1268940720777264,
+   "gain": -0.0010783425392428825,
+   "lo": -0.0016928880894510722,
+   "hi": -0.0004950476432264662
+  },
+  {
+   "when": "morning",
+   "kind": "model alone",
+   "n": 6822,
+   "events": 1761,
+   "days": 89,
+   "market": 0.12675738419818236,
+   "ours": 0.18002094130384605,
+   "gain": -0.4202008225602645,
+   "lo": -0.4712761100890786,
+   "hi": -0.3720900189794607
+  },
+  {
+   "when": "morning",
+   "kind": "price + model",
+   "n": 6822,
+   "events": 1761,
+   "days": 89,
+   "market": 0.12675738419818236,
+   "ours": 0.12680339859147172,
+   "gain": -0.0003630115403567835,
+   "lo": -0.0010107654614214408,
+   "hi": 0.0002558168872863543
+  }
+ ],
+ "trades": [
+  {
+   "when": "evening",
+   "kind": "recalibrated price",
+   "thr": 0.02,
+   "primary": false,
+   "trades": 0
+  },
+  {
+   "when": "evening",
+   "kind": "recalibrated price",
+   "thr": 0.04,
+   "primary": false,
+   "trades": 0
+  },
+  {
+   "when": "evening",
+   "kind": "model alone",
+   "thr": 0.02,
+   "primary": false,
+   "trades": 1776,
+   "days": 89,
+   "net": -9951.900000000001,
+   "roi": -0.10788213065012864,
+   "lo": -0.186731486638777,
+   "hi": -0.02257926478983294,
+   "late_roi": -0.1108549779079692,
+   "luck": {
+    "p": 0.9999746269370137,
+    "p_single": 0.5859707014649268,
+    "luck_roi": -0.07905257138644885
+   }
+  },
+  {
+   "when": "evening",
+   "kind": "model alone",
+   "thr": 0.04,
+   "primary": false,
+   "trades": 1763,
+   "days": 89,
+   "net": -9804.56,
+   "roi": -0.10706524753984578,
+   "lo": -0.18661463051092192,
+   "hi": -0.020279992986106266,
+   "late_roi": -0.10989358035724815,
+   "luck": {
+    "p": 0.9999724499639585,
+    "p_single": 0.5831208439578021,
+    "luck_roi": -0.0790253638634586
+   }
+  },
+  {
+   "when": "evening",
+   "kind": "price + model",
+   "thr": 0.02,
+   "primary": true,
+   "trades": 10,
+   "days": 9,
+   "net": -24.42000000000003,
+   "roi": -0.04812581293602938,
+   "lo": -0.4661862935183065,
+   "hi": 0.33057598830659546,
+   "late_roi": -0.025206774320598712,
+   "luck": {
+    "p": 0.9993910204319292,
+    "p_single": 0.46042697865106746,
+    "luck_roi": -0.03775304481494623
+   }
+  },
+  {
+   "when": "evening",
+   "kind": "price + model",
+   "thr": 0.04,
+   "primary": false,
+   "trades": 1,
+   "days": 1,
+   "net": 14.770000000000003,
+   "roi": 0.2940473820426041,
+   "lo": null,
+   "hi": null,
+   "late_roi": 0.5013828526274201,
+   "luck": {
+    "p": 0.9999999513904084,
+    "p_single": 0.7542122893855308,
+    "luck_roi": -0.024029464463467938
+   }
+  },
+  {
+   "when": "morning",
+   "kind": "recalibrated price",
+   "thr": 0.02,
+   "primary": false,
+   "trades": 0
+  },
+  {
+   "when": "morning",
+   "kind": "recalibrated price",
+   "thr": 0.04,
+   "primary": false,
+   "trades": 0
+  },
+  {
+   "when": "morning",
+   "kind": "model alone",
+   "thr": 0.02,
+   "primary": false,
+   "trades": 1747,
+   "days": 89,
+   "net": -21235.760000000002,
+   "roi": -0.2332375887116828,
+   "lo": -0.30516787439731047,
+   "hi": -0.15571935028981065,
+   "late_roi": -0.2534091153358794,
+   "luck": {
+    "p": 0.9999999999557321,
+    "p_single": 0.8628568571571421,
+    "luck_roi": -0.09195011607094983
+   }
+  },
+  {
+   "when": "morning",
+   "kind": "model alone",
+   "thr": 0.04,
+   "primary": false,
+   "trades": 1734,
+   "days": 89,
+   "net": -21110.6,
+   "roi": -0.2335796305762647,
+   "lo": -0.30584381826352536,
+   "hi": -0.1558632959689896,
+   "late_roi": -0.2532790161281211,
+   "luck": {
+    "p": 0.999999999957816,
+    "p_single": 0.8634068296585171,
+    "luck_roi": -0.09199490421405043
+   }
+  },
+  {
+   "when": "morning",
+   "kind": "price + model",
+   "thr": 0.02,
+   "primary": false,
+   "trades": 0
+  },
+  {
+   "when": "morning",
+   "kind": "price + model",
+   "thr": 0.04,
+   "primary": false,
+   "trades": 0
+  }
+ ],
+ "passed": false
+}

@@ -186,3 +186,21 @@ quotes from its start, so its rows up to the fix are kept but judged separately.
 - Primary rule: 68 bets, -14.5% (99% range -39.6% to +13.9%), one hour late -13.9%. No combination had an interval above zero.
 - A chance-of-luck figure from `kalshiquant.luck` was added to the report before the final run. It is not part of the pass rule.
 - Validation gives no evidence of an edge. The final test is run anyway, once, unchanged.
+
+### High temperature final test, 2026-10-01 to 12-28, scored once on 2026-12-29
+| Decision | Forecast | Brier score against Kalshi (95% range) | Bets over 2c | Net | Return (95% range) | One hour late |
+|---|---|---|---|---|---|---|
+| Evening | **price + model (primary)** | +0.05% (-0.16% to +0.27%) | 10 | -$24 | -4.8% (99%: -46.6% to +33.1%) | -2.5% |
+| Evening | recalibrated price | +0.09% (-0.14% to +0.33%) | 0 | | | |
+| Evening | model alone | -29.5% (-33.0% to -26.2%) | 1,776 | -$9,952 | -10.8% (-18.7% to -2.3%) | -11.1% |
+| Morning | price + model | -0.04% (-0.10% to +0.03%) | 0 | | | |
+| Morning | recalibrated price | -0.11% (-0.17% to -0.05%) | 0 | | | |
+| Morning | model alone | -42.0% (-47.1% to -37.2%) | 1,747 | -$21,236 | -23.3% (-30.5% to -15.6%) | -25.3% |
+
+- **Not passed.** The primary rule made 10 bets, needed 100, and lost money. Luck alone does as well or better (p = 0.999, 12 combinations counted).
+- 1,780 events on 89 days, all 20 cities. Over 4 cents, the primary forecast made one bet and the model alone lost 10.7% and 23.4%.
+- The weather model by itself loses money clearly. Fitted on earlier days, the blend put so little weight on it that it almost never bets.
+- **Checked after scoring because the gap looked large:** settlements match the station maxima on 99.97% of contracts, the bulletin's typical miss
+  (about 2.6 degrees in the evening) is the same as in earlier months, and the model's middle-range chances match how often they happened. No fault found.
+  Its extreme chances were too confident: contracts it gave over 60% averaged 88% (evening) but won 39% of the time (33 contracts).
+- **Weakest point:** one free source and no same-day temperatures. Kalshi traders see newer models and live readings, above all in the morning.
