@@ -43,3 +43,77 @@ errors only, less smoothing; (7) average of the ratings that survive.
 - **Actual weather** in `games.csv` is measured at the game, so it is not used.
 - After the confirmation score: one comparison of old, new and Kalshi's midpoint on the existing one-hour dataset, 2025 and 2026 weeks 1 to 9.
 - Then the version is frozen. It runs beside the old one and is judged on games after the freeze.
+
+---
+# Development results (written before the confirmation block was scored)
+
+## What was wrong with the old model
+**Teams, 2010 to 2024 (4,078 games): clearly underconfident.**
+- When its favorite was given 80% or more (83% on average), that team won 91%. Margins needed stretching by 1.19. Log-odds slope 1.27, where 1.0 is right.
+- It ignores the quarterback. Teams changing quarterback did about 3 points worse than it expected.
+- Totals had the opposite fault: too spread out (slope 0.80).
+- It is not better or worse at one time of season: the margin slope was 1.18 to 1.21 in all four parts.
+
+**Players, 2022 to 2024: not underconfident and only slightly low (0.3% to 1.4% on average), except passing yards.**
+- Calibration slopes for receptions, receiving and rushing yards were 1.01 to 1.02. The fault there was missing information, not bias.
+- Passing yards averaged 218 forecast against 229 real. For starters given under about 190 yards it said 152 and they threw 199, because it did not know who starts.
+- Usage changes were noticed too slowly.
+
+## Every variant tried
+Gain is the cut in Brier score against the best version at that point. P is the share of resamples with a gain. "Kept" follows the 90% rule.
+
+### Teams: 23 of 24 allowed
+| # | Change | Winner | Spread | Total | Kept |
+|---|---|---|---|---|---|
+| 1 | Stretch by a slope learned earlier | +0.32% | +0.22% | +0.07% | yes |
+| 2-8 | Memory of 60, 110, 200, 350 days with weak or strong shrinkage (7 versions) | -1.8% to +0.3% | -1.4% to +0.1% | -0.5% to +0.1% | none clear |
+| 9 | Quarterback term, 200 days, penalty 15 | +0.91% | +0.62% | +0.45% | replaced by 10 |
+| 10 | Quarterback term, 200 days, penalty 5 | +1.14% | +0.75% | +0.58% | yes |
+| 11, 12 | Same with 110 or 350 days | +0.3%, +0.7% | +0.2%, +0.3% | +0.3%, +0.6% | no |
+| 13 | How new each starter is | +0.35% | +0.19% | +0.27% | yes |
+| 14 | 13 plus rest and short weeks | +0.37% | +0.20% | +0.20% | no, adds nothing to 13 |
+| 15 | 13 plus home field, division, indoor, time of season | +0.32% | +0.12% | +0.59% | totals only |
+| 16 | Points half replaced by box-score points | +0.51% | +0.17% | +0.21% | no |
+| 17 | Average of 16 and the best | +0.38% (P .98) | +0.20% (P .92) | +0.18% (P .92) | yes |
+| 18, 19 | Box score only, alone and averaged | -0.20%, +0.48% | -0.71%, +0.16% | -0.19%, +0.21% | no |
+| 20 | Average of three memory lengths | 0.00% | +0.03% | +0.07% (P .99) | no: passed the rule for totals, left out as too small for its complexity |
+| 21 | Past misses from the last 8 years only | +0.03% | +0.02% | +0.05% (P .92) | no, same reason |
+| 22 | Less smoothing | +0.01% | +0.01% (P .99) | 0.00% | no, same reason |
+| 23 | Past misses from similar forecasts | +0.02% | +0.13% (P .99) | +0.08% (P .89) | margins only |
+
+16 to 19 were scored on 2021 to 2024 only.
+
+### Players: 17 of 20 allowed
+| # | Change | Receptions | Receiving yards | Rushing yards | Passing yards |
+|---|---|---|---|---|---|
+| 1 | Drop the sportsbook line | -0.15% | -0.17% | -0.01% | -1.39% |
+| 2 | Our own team forecast instead | +0.11% | +0.17% | +0.13% | +0.55% |
+| 3 | Starting quarterback | +0.07% | +0.15% | +0.21% | **+3.39%** |
+| 4 | Shares, with team mates **who played** | +1.42% | +1.35% | +2.89% | +0.94% |
+| 5 | Latest shares and trend | **+0.54%** | **+0.59%** | **+1.04%** | -0.31%, dropped |
+| 6 | Team mates **expected** to play | **+0.35%** | **+0.26%** | **+0.31%** | +0.19%, dropped |
+| 7 | Recent games count more | +0.03% | **+0.16%** | 0.00% | -0.27% |
+| 8 | Heavier-tailed loss | -0.09% | -0.10% | -0.88% | -0.21% |
+| 9 | Squared-error loss | -0.36% | -0.49% | -0.24% | -0.44% |
+| 10 | Slower, smaller trees | -0.12% | -0.09% | -0.53% | **+0.84%** |
+| 11 | A second kind of model (extra trees) | -0.66% | -0.50% | -1.01% | +0.52% |
+| 12 | Average of both kinds | -0.07% | -0.01% | -0.10% | +0.60% |
+| 13 | 1,500 similar past forecasts instead of 500 | **+0.16%** | +0.09% | +0.19% | -0.87% |
+| 14 | Similar forecasts at the same position | +0.04% | +0.04% | +0.15% | |
+| 15 | Average of 1,000 pooled and 500 same-position | +0.14% | **+0.12%** | **+0.22%** | |
+| 16 | Past misses of starters only | | | | **+0.11%** (P .91) |
+| 17 | Final recalibration | +0.02% | -0.02% | -0.02% | -0.06% |
+
+Bold: in the final version. 1 is a rule, not a choice. 2 and 3 were carried forward together for all four, although for receptions neither reached 90%.
+17 was compared with the version before 13 to 16. For receptions it reached P .91 there but was left out, because calibration was already right.
+
+**A look-ahead fault was found and removed.** Variant 4 looked best, but counted only team mates who really took a snap. A backup quarterback with a snap
+gives away an injury or a blowout. Variant 6 uses who was expected to play. About a third to half of the gain disappeared, so variant 4 was thrown out.
+
+## Final version, chosen before the confirmation score
+Teams: 1 + 10 + 13 + 15 (totals) + 17 + 23 (margins). Players: 2 + 3 for all; 5 + 6 for all but passing yards; 7 and 15 for receiving yards;
+15 for rushing yards; 13 for receptions; 10 and 16 for passing yards. Code: `kalshiquant/nfl_v2.py`.
+
+Development gain over the old model: winner +2.3% (0.6% to 3.9%), spread +1.4% (0.2% to 2.5%), total +1.6% (0.0% to 3.2%) on 2021 to 2024;
+receptions +1.1%, receiving yards +1.3%, rushing yards +1.9%, passing yards +3.5% on 2022 to 2024, all ranges above zero.
+These are the winners of many tries, so expect less on the confirmation block.
