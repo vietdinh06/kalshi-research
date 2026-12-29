@@ -55,3 +55,6 @@ recent one; ranges, recent period only, using the bucket that holds the same tar
 **Known limits.** Candles do not show size, so $50 fills are assumed. Coinbase stands in for the index. About 600 bets give a range of roughly
 +/-12%, so a small real edge would not pass. Direct option-implied probabilities are left out: Deribit's trades are free but expire
 at 08:00 UTC, not at these hours. DVOL is a 30-day measure and is assumed not to be revised.
+
+### Amendments before any Kalshi price was downloaded
+- Ranges are tested on hourly events only, to stay within the request budget.
