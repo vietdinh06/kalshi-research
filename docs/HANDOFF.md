@@ -29,14 +29,22 @@ Read this first in a new or compacted chat. Update it at every milestone and bef
 - Crypto 15-minute up/down (BTC, ETH) finished: neither passed. BTC rule +11.3% (-12.5% to +45.2%), ETH -11.8%. Final scoring is locked.
 - 2026-12-29: the user approved the recorder and background running, and asked for crypto up/down markets with formulas from the web.
 
+## Agent team (2026-12-29)
+- The user asked for work to be split across subagents, more of them on market research, and to be told whether a trade is good or not. Roles, file ownership and contracts: `docs/AGENTS.md`.
+- Trade verdicts are live on the Trades tab (`kalshiquant.verdict run`). Nothing has passed, so nothing can be good. The results-auditor is checking it.
+- Research under way: `weather`, `crypto_levels`, `economics`, `consistency`. Any pass must survive the results-auditor.
+- News watchlist (user request, inspired by market-pulse-ai) under way: `kalshiquant/news.py` and a News tab. Background information only until its own forward test.
+- `viet.txt` was moved unopened to `~/.kalshi-private/` with the user's approval. Never read it.
+
 ## Running in the background (started by Claude, approved by the user)
 - `kalshiquant.record`: order books to `data/live`. Stops itself at 5 GB or under 20 GB free. A `caffeinate -s` tied to it keeps the Mac awake on AC.
 - `kalshiquant.crypto_live run`: forward test of the frozen crypto formulas. Never trades.
+- `kalshiquant.verdict run`: trade verdicts, re-quotes NFL and rescans every 30 minutes. Notifies only for good trades.
 - `kalshiquant.server`: website. None of these restart after a reboot. Commands are in `CLAUDE.md`; logs are in `data/state/*.log`.
 
 ## Next steps
-1. Check that all three are running. If not, restart them with `nohup ... >> data/state/<name>.log 2>&1 &`.
+1. Check that all four are running. If not, restart them with `nohup ... >> data/state/<name>.log 2>&1 &`.
 2. About 2027-01-12: write the resting-order plan in the experiment log, then test it on the recordings plus public trades.
 3. Crypto forward test: judge once per coin at 1,000 bets. Do not change `reports/crypto_frozen.json`.
 4. Test the NFL receiving-yards rule unchanged on games after 2026-12-29.
-5. Security review of the whole project (phase 9).
+5. Security review done (`docs/SECURITY_REVIEW.md`); size caps on downloads and a hashed lock file remain.
