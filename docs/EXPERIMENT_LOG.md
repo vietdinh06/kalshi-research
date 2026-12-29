@@ -154,3 +154,6 @@ Question: does a forecast from public weather-model data beat Kalshi after fees?
   final return above zero, and a positive return when filled one hour later. A pass allows paper trading only, after an audit.
 - **Known limits:** displayed size is unknown; the bulletin's maximum covers roughly 7 a.m. to 1 a.m., so highs set just after midnight are missed;
   hourly candles hide moves within the hour.
+
+- **Fix made before scoring:** the project's look-ahead check found that the step joining weather quotes to decision times crashed on the
+  one-hour-later price. Fixed and tested on made-up quotes before any validation or final score. The plan is unchanged.

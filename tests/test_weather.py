@@ -54,6 +54,18 @@ def test_contract_chances_add_up():
     assert abs(p.sum() - 1) < .01
 
 
+def test_quotes_use_the_last_candle_and_the_one_an_hour_later(tmp_path, monkeypatch):
+    monkeypatch.setattr(w, "DIR", tmp_path)
+    (tmp_path / "quotes").mkdir()
+    t = ts("2026-07-14 21:00")
+    pd.DataFrame(dict(ticker="A", end_ts=[t - 3600, t, t + 3600, t + 7200], bid=[.1, .2, .3, .4], ask=[.15, .25, .35, .45])).to_parquet(tmp_path / "quotes" / "e.parquet")
+    q = w.quotes(pd.DataFrame(dict(ticker=["A", "B"], day=[DAY, DAY]))).set_index(["when", "ticker"])
+    a = q.loc[("evening", "A")]
+    assert (a.end_ts, a.bid, a.ask) == (t, .2, .25)
+    assert (a.end_ts_next, a.bid_next, a.ask_next) == (t + 3600, .3, .35)
+    assert np.isnan(q.loc[("morning", "A")].bid) and np.isnan(q.loc[("evening", "B")].bid)  # stale or missing
+
+
 def test_final_is_locked(tmp_path, monkeypatch):
     f = tmp_path / "weather.json"
     f.write_text(json.dumps(dict(final=True)))

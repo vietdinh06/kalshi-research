@@ -264,7 +264,7 @@ def quotes(m):
     for w, (h, _, _) in WHEN.items():
         t = m[["ticker"]].assign(when=w, T=m.day.map(lambda d: utc(d, h)))
         for lag, name in ((0, ""), (3600, "_next")):
-            x = q.merge(t, on="ticker")
+            x = q.merge(t[["ticker", "when", "T"]], on="ticker")
             x = x[(x.end_ts <= x["T"] + lag) & (x.end_ts > x["T"] + lag - 3 * 3600)].groupby("ticker").tail(1)
             t = t.merge(x[["ticker", "bid", "ask", "end_ts"]].rename(columns=lambda c: c if c == "ticker" else c + name), on="ticker", how="left")
         out.append(t)
