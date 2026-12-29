@@ -205,6 +205,15 @@ def test_missing_verdicts_also_void_nfl_verdicts(web, monkeypatch):
     assert d["verdicts"] is None and d["nfl"]["picks"][0]["verdict"] == "unknown"
 
 
+def test_state_lists_desks_and_weather(web, tmp_path):
+    assert web.get("/api/state").json()["desks"] == {}
+    (tmp_path / "desk_weather.json").write_text(json.dumps(dict(ts=5, name="Weather", rule="r", note="n", every=600, rows=[1, 2], secret=1)))
+    (tmp_path / "desk_sports.json").write_text("{")
+    (tmp_path / "weather.json").write_text('{"ts": 5, "cities": []}')
+    d = web.get("/api/state").json()
+    assert d["desks"] == {"weather": dict(ts=5, name="Weather", rule="r", note="n", every=600, signals=2)} and d["weather"] == {"ts": 5, "cities": []}
+
+
 def test_a_broken_board_does_not_break_the_page(board):
     assert server.nfl() == dict(ts=1, picks=[dict(chance=None)], games=[])
     board.nfl = lambda: {}["x"]

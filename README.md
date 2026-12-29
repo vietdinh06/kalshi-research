@@ -28,7 +28,8 @@ Runs at http://127.0.0.1:8765 and is reachable only from the same computer.
 | Trades | A verdict on each contract, and a box to check any Kalshi contract | Live |
 | NFL | Likeliest winners, all games, and trades ranked by chance or value, with price charts | Live |
 | Crypto | Live Bitcoin and Ethereum forecasts against Kalshi's price | Live |
-| Paper trading | Separate play-money accounts for NFL and crypto | Accounts not started |
+| Weather | Predicted highs by city against Kalshi's odds | Page ready, model being tested |
+| Trading desks | A separate play-money account and chart for each type of market | Page ready, accounts not started |
 | News | Stories and sentiment for whatever is being tracked | Collector in progress |
 | Progress, Signals, Backtest, Repo audit | Build log, raw model output, test results, code reviewed | Live |
 

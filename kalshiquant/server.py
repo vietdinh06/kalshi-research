@@ -202,6 +202,16 @@ def nfl():
         return None
 
 
+def desks():
+    """When each trading desk last ran. Its signals stay out: the page only needs to know whether it is alive."""
+    out = {}
+    for p in sorted(STATE.glob("desk_*.json")):
+        d = read(p.stem)
+        if isinstance(d, dict):
+            out[p.stem.removeprefix("desk_")] = {k: d.get(k) for k in ("ts", "name", "rule", "note", "every")} | {"signals": len(d.get("rows") or [])}
+    return out
+
+
 def crypto_points(now):
     """Logged forecasts for the crypto windows that are open now."""
     try:
@@ -273,8 +283,9 @@ async def edit_watchlist(request: Request):
 @app.get("/api/state")
 def state():
     log = read_log()
-    names = ("phases", "ingest", "results", "sports", "crypto", "crypto_live", "recorder", "opportunities", "paper", "audit", "verdicts", "news", "sim")
+    names = ("phases", "ingest", "results", "sports", "crypto", "crypto_live", "recorder", "opportunities", "paper", "audit", "verdicts", "news", "sim", "weather")
     out = {"log": log[::-1], "nfl": nfl(), "crypto_points": crypto_points(time.time())} | {n: read(n) for n in names}
+    out["desks"] = desks()
     v = out["verdicts"] = expire(out["verdicts"], time.time())
     if out["nfl"] and (not v or v["stale"]):
         out["nfl"]["picks"] = [void(p) for p in out["nfl"]["picks"]]
