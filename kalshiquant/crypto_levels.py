@@ -1,5 +1,5 @@
 """BTC and ETH "above X at the hour" markets, under the plan in docs/experiments/crypto_levels.md.
-python -m kalshiquant.crypto_levels spot BTC | spot ETH | dvol | strikes | kalshi | check | final"""
+python -m kalshiquant.crypto_levels spot BTC | spot ETH | dvol | strikes | markets | candles | check | final"""
 import hashlib, json, sys, time
 import httpx, numpy as np, pandas as pd
 from sklearn.linear_model import LinearRegression, LogisticRegression
@@ -68,7 +68,7 @@ def fetch_strikes():
         cur = None
         while True:
             j = api.get("/historical/markets", series_ticker=f"KX{c}15M", limit=1000, **({"cursor": cur} if cur else {}))
-            rows += [(c, T(m["open_time"][:19]), float(m["floor_strike"] or 0)) for m in j["markets"]]
+            rows += [(c, T(m["open_time"][:19]), float(m.get("floor_strike") or 0)) for m in j["markets"]]
             cur = j.get("cursor")
             if not cur or rows[-1][1] < FINAL - 86400:
                 break
@@ -99,7 +99,7 @@ def prepare(d):
     h = (d.index.values % 86400) / 86400 * 2 * np.pi
     for k in (1, 2, 3):
         d[f"s{k}"], d[f"c{k}"] = np.sin(k * h), np.cos(k * h)
-    d["wkend"] = (pd.to_datetime(d.index, unit="s").dayofweek >= 5).astype(float)
+    d["wkend"] = (pd.to_datetime(d.index, unit="s").day_of_week >= 5).astype(float)
     return d
 
 
@@ -196,7 +196,7 @@ def aim(ev, coins):
     return ev
 
 
-def fetch_kalshi():
+def fetch_markets():
     api, coins = client(), {c: Coin(c) for c in GRID}
     ev = aim(events(), coins)
     print(len(ev), "events,", int(ev.level.isna().sum()), "without a forecast", flush=True)
@@ -230,16 +230,23 @@ def fetch_kalshi():
     m = m.astype({c: "float64" for c in ("floor_strike", "cap_strike", "volume_fp", "settlement_value_dollars", "expiration_value")}, errors="ignore")
     m.to_parquet(DIR / "markets.parquet")
     print(m.groupby(["period", "coin", "kind", "strike_type"]).size(), flush=True)
-    rows, live, t0 = [], m[m.period == "recent"], time.time()
-    for close, g in live.groupby(live.close // (4 * 3600)):
-        for i in range(0, len(g), 40):
-            x = g.iloc[i:i + 40]
-            r = api.get("/markets/candlesticks", market_tickers=",".join(x.ticker), start_ts=int(x.close.min()) - 241 * 60, end_ts=int(x.close.max()), period_interval=1)
+
+
+def fetch_candles():
+    """Resumable: markets that already have a file entry are skipped."""
+    api, m, t0, p = client(), pd.read_parquet(DIR / "markets.parquet"), time.time(), DIR / "quotes.parquet"
+    if not p.exists():
+        rows, live = [], m[m.period == "recent"]
+        for (kind, _), x in live.groupby(["kind", (live.close - 1) // 21600]):  # the batch call allows 10,000 candles
+            r = api.get("/markets/candlesticks", market_tickers=",".join(x.ticker), start_ts=int(x.close.min()) - (LEFT[kind][0] + 1) * 60, end_ts=int(x.close.max()), period_interval=1)
             rows += [y for k in r["markets"] for y in flat(k["market_ticker"], k["candlesticks"])]
-    hist = m[m.period == "final"]
-    for n, r in enumerate(hist.sample(frac=1, random_state=1).itertuples()):
+        save(rows)
+        print("recent done", len(rows), round(time.time() - t0), "s", flush=True)
+    rows = pd.read_parquet(p).values.tolist()
+    have, hist = {r[0] for r in rows}, m[m.period == "final"].sample(frac=1, random_state=1)
+    for n, r in enumerate(hist[~hist.ticker.isin(have)].itertuples()):
         j = api.get(f"/historical/markets/{r.ticker}/candlesticks", start_ts=r.close - (LEFT[r.kind][0] + 1) * 60, end_ts=r.close, period_interval=1) or {}
-        rows += flat(r.ticker, j.get("candlesticks"))
+        rows += [list(y) for y in flat(r.ticker, j.get("candlesticks"))]
         if n % 100 == 0:
             print(n, "/", len(hist), round(time.time() - t0), "s", flush=True)
             save(rows)
@@ -363,4 +370,4 @@ def final():
 
 if __name__ == "__main__":
     DIR.mkdir(exist_ok=True)
-    {"spot": lambda: fetch_spot(sys.argv[2]), "dvol": fetch_dvol, "strikes": fetch_strikes, "kalshi": fetch_kalshi, "check": check, "final": final}[sys.argv[1]]()
+    {"spot": lambda: fetch_spot(sys.argv[2]), "dvol": fetch_dvol, "strikes": fetch_strikes, "markets": fetch_markets, "candles": fetch_candles, "check": check, "final": final}[sys.argv[1]]()
