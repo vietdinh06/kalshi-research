@@ -72,3 +72,10 @@ Question: are Kalshi prices outside the NFL biased by enough to beat fees and th
   others for the same game (up to 3 h), so some "pre-game" quotes were in-play. The start is now taken from the game's earliest expiry.
   Games whose winner settled under 1.5 h after that start are dropped, as the start must be wrong. College football is excluded because its
   expiry does not identify kickoff. That leaves 22 types; the error rate is still split across 25.
+
+### Other sports: final test, 2026-12-08 onward, scored once on 2026-12-29
+- No type passed. All 595 trades across 278 games: -$788, -2.6% (-14.0% to +9.2%). Two types had too few fit games (KXEPLBTTS, KXUCLGAME).
+- In 12 of the 20 scored types the rule found nothing worth more than 1 cent after fees, so it made no trades.
+- Best results: NBA winner +14.3% (-29.2% to +60.9%, 74 trades) and NBA spread +10.4% (-9.0% to +30.8%, 124 trades). Both ranges include a loss.
+- NBA rebounds: recalibration reduced error by 0.40% (0.18% to 0.63%), but that is too small to cover fees. One such result in 20 can be luck.
+- Data check before scoring: 67,632 usable quotes, no quote after the decision time, no game in both periods. Full table: `reports/sports.json`.

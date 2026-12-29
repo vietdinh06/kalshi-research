@@ -23,7 +23,10 @@ Read this first in a new or compacted chat. Update it at every milestone and bef
 - The live scanner works (1,256 contracts priced) and makes no trades because nothing passed.
 - `evaluate --final` refuses to run again while `reports/results.json` is final. Do not remove that lock.
 
+- Other sports (22 types, price only) are finished too: no type passed, 595 held-out trades returned -2.6% (-14.0% to +9.2%).
+  `kalshiquant.sports final` is locked. Games through 2026-12-29 are used up for these ideas.
+
 ## Next steps
-1. Other sports: test whether Kalshi prices are biased by enough to beat fees. Write the plan and its own held-out period in the experiment log first.
-2. Collect new NFL weeks and test the receiving-yards rule on them unchanged.
-3. Missing docs from the master prompt: RESEARCH, DATA_DICTIONARY, MODEL_VALIDATION, RISK_POLICY, ROADMAP. Then the security review.
+1. Any new idea needs games after 2026-12-29 and a plan in the experiment log first. Candidates are in `docs/ROADMAP.md`.
+2. Test the receiving-yards rule unchanged on new NFL games.
+3. Security review of the whole project (phase 9), before anything live is even discussed.
