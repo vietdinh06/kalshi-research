@@ -60,3 +60,9 @@ at 08:00 UTC, not at these hours. DVOL is a 30-day measure and is assumed not to
 - Ranges are tested on hourly events only, to stay within the request budget.
 - Before candles were joined to anything: 45 early-July ETH events were missed because the $20 strike grid runs 810, 830, not 800, 820. They were added by name.
   The other missing events do not exist (Kalshi maintenance, Thursday 2 to 5 AM).
+
+### Data checks before scoring
+- All 4,534 downloaded markets settled as our reading of the rules says. Every settlement value equals the 15-minute strike set at the same minute (4,532 compared).
+- Quotes exist at 94% to 100% of decision times and 76% to 100% are usable. Most losses are one-sided prices late in the event. One market has no candles.
+- No event is in both periods. Every sampled event has a forecast except 54 around the Coinbase outage, which ran from 2026-12-19 16:05 to 18:13 UTC.
+- The fitted moves are about 13% wider than the volatility forecast alone suggests, with fat tails; the empirical distribution carries both.

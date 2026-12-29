@@ -348,7 +348,7 @@ def check():
     read = np.where(m.strike_type == "greater", v > lo, (v >= lo) & (v <= hi)).astype(float)
     print("settlements that differ from our reading:", int((read != y).sum()), "of", len(m), "| not 0 or 1:", int((~y.isin([0, 1])).sum()))
     s = pd.concat([pd.read_parquet(DIR / "strikes15.parquet"), pd.read_parquet(OLD / "windows.parquet")[["coin", "open", "strike"]]]).drop_duplicates(["coin", "open"])
-    j = m.merge(s, left_on=["coin", "close"], right_on=["coin", "open"])
+    j = m.merge(s[s.strike > 0], left_on=["coin", "close"], right_on=["coin", "open"])
     print("settlement value against the 15-minute strike of the same minute, largest gap in bp:", float((j.expiration_value.astype(float) / j.strike - 1).abs().max() * 1e4), "on", len(j))
     coins, x = load()
     for c, k in coins.items():
