@@ -5,6 +5,7 @@ The main agent plans, hands out work, checks results, commits, pushes and talks 
 | Agent | Job | Owns |
 |---|---|---|
 | trade-verdict | Says whether a trade is good, unproven or bad, and alerts on good ones | `kalshiquant/verdict.py`, `tests/test_verdict.py`, `data/state/verdicts.json`, `data/live/verdicts.jsonl` |
+| trade-verdict (also) | NFL ranking and price history for charts | `kalshiquant/board.py`, `tests/test_board.py` |
 | dashboard | The website | `web/`, `kalshiquant/server.py`, `tests/test_server.py` |
 | news-signals | News watchlist, sentiment and its test | `kalshiquant/news.py`, `tests/test_news.py`, `docs/experiments/news.md`, `data/news/`, `data/watchlist.json`, `data/state/news.json` |
 | market-research | Tests one new market family at a time | its own `kalshiquant/<market>.py`, `tests/test_<market>.py`, `reports/<market>.json`, `data/<market>/` and `docs/experiments/<market>.md` |
@@ -57,3 +58,14 @@ Functions: `news.watch_add(name, aliases)`, `news.watch_remove(name)` (unpins it
 Website: `GET /api/watchlist`, `POST /api/watchlist` with JSON `{action: "add" or "remove", name, aliases}`. `/api/state` gains `news`.
 
 News never says buy or sell, and never changes a verdict, until it passes its own test.
+
+## NFL ranking and chart contract (between trade-verdict and dashboard)
+`board.nfl() -> {ts, picks: [pick...], games: [game...]}`, built from `opportunities.json` and the latest verdicts, no network.
+- pick: one per contract side worth ranking: `rank_key` fields `chance` (best estimate that this side wins, after the test result: the Kalshi midpoint while the type has not passed)`, price, fee, breakeven` (price + fee)`, ev, win` (profit if right)`, lose` (cost if wrong)`, model` (our own estimate for that side, comparison only)`, verdict, title, plain` (for example "Buffalo beats Miami")`, series, side, ticker, game_id, kick_ts`
+- game: `game_id, title, kick_ts, home, away, teams: [{name, abbr, ticker, chance, price, model}]`, favorite first
+
+`board.history(ticker, days) -> {ticker, title, points: [{ts, bid, ask, mid, volume}], ts}`. `days` is 1, 7 or 30. Validated like `verdict.check`, cached for at least 60 seconds, missing quotes are gaps and never filled in.
+
+Website: `/api/state` gains `nfl`; `GET /api/history?ticker=&days=` follows the same protections and errors as `/api/check`.
+
+The likeliest winner and the best value are different things. Wherever chance is shown, show the break-even chance beside it.
