@@ -104,6 +104,8 @@ A desk module is named `<desk>_desk.py` (NFL and crypto are inside `desks.py`). 
 - row: `ticker, title, plain, chance` (that YES wins)`, bid, ask, quote_ts, forecast_ts, event` (bets sharing one outcome)`, closes, why`
 - `every`: seconds between calls. Rows that cannot be forecast are left out, never guessed.
 
+Verdict request budget: about 18 a minute, plus 2 per tick when re-quoting. Its prices come from the order book, never `/markets`.
+
 `kalshiquant/desks.py` (paper-sim) runs all desks in one process, keeps a failure in one from stopping the others, and saves `data/state/desk_<name>.json`. `kalshiquant/sim.py` sizes, fills, settles and values every account the same way. `sim.json` `accounts` then has one entry per live desk, so readers must loop over it and not assume two.
 
 A desk may trade play money without having passed a test. Its note must say what its test showed. Only a pass plus the audit and approval can make a verdict good.

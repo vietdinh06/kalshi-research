@@ -175,13 +175,24 @@ def test_bets_settle_and_moves_use_later_quotes_on_both_sides(make):
 
 def test_crypto_forecasts_use_the_frozen_rule_and_are_not_counted_twice(make):
     close = NOW - 1000
-    k = dict(ts=close - 300, minute=close - 315, close=close, bid=.49, ask=.51)
+    k = dict(ts=close - 300, minute=close - 315, close=close, bid=.49, ask=.51, src="book")
     make.write("live/crypto_forecasts.jsonl", [dict(coin="BTC", ticker="B", p={S.RULE["BTC"][0]: .7}, **k), dict(coin="ETH", ticker="E", p={S.RULE["ETH"][0]: .7}, **k),
                                                dict(settle="B", y=1.0), dict(settle="E", y=1.0)])
     make.write("live/desk_crypto.jsonl", [row("B", chance=.1)])
     api = Api()
     d = make(api).once()["desks"]["crypto"]
     assert d["forecasts"] == 2 and d["events"] == 1 and d["our_error"] == pytest.approx(.09) and not api.calls
+
+
+def test_cached_and_order_book_crypto_forecasts_are_graded_apart(make):
+    close = NOW - 1000
+    k = dict(coin="BTC", ts=close - 300, minute=close - 315, close=close, bid=.49, ask=.51)
+    f = lambda t, p, **x: dict(ticker=t, p={S.RULE["BTC"][0]: p}, **k, **x)
+    make.write("live/crypto_forecasts.jsonl", [f("OLD", .6), f("MIX", .6), f("MIX", .6, src="book"), f("NEW", .7, src="book")] + [dict(settle=t, y=1.0) for t in ("OLD", "MIX", "NEW")])
+    make.write("live/desk_crypto.jsonl", [row("D1", chance=.6), row("D2", chance=.7) | dict(src="book")])
+    d = make(Api({"D1": "1.0", "D2": "1.0"})).once()["desks"]
+    assert (d["crypto"]["forecasts"], d["crypto_cached"]["forecasts"]) == (2, 3)
+    assert d["crypto"]["our_error"] == pytest.approx(.09) and d["crypto_cached"]["our_error"] == pytest.approx(.16)
 
 
 def test_half_written_and_broken_lines(make):

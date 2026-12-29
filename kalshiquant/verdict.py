@@ -9,7 +9,7 @@ import httpx
 from . import pid
 from .config import API, DATA, ROOT, STATE
 from .crypto import COINS, STAKE
-from .crypto_live import RULE
+from .crypto_live import RULE, books, by_source
 from .fees import fee
 from .kalshi import PUBLIC, Kalshi
 from .risk import Limits, size
@@ -22,8 +22,10 @@ LEAGUE = re.compile(r"KX(NFL|NBA|NHL|NCAAMB|NCAAWB|NCAAF|EPL|UCL)")
 FRESH, GOOD_S = Limits().quote_age_s, 10    # oldest usable quote, and the oldest a good call may rest on
 FIRE_S, SLIP = 30, .01                      # a crypto signal is current this long, and only while the price is this close to the one it saw
 FORECAST_S, KICK_S, DRIFT = 45 * 60, 3 * 3600, .03  # an NFL forecast is void if older, further from kickoff or if the midpoint has moved more
-NFL_S, SCAN_S, SCAN_MAX, TICK = 90, 1800, 900, 10
+CYCLE_S, LIST_S, BATCH = 80, 600, 100       # every NFL order book is read about this often, open contracts are listed this often, books per request
+SCAN_S, SCAN_MAX, TICK = 1800, 900, 10
 PER_HOUR, CHECKS, MIN_BETS = 3, 5, 100      # alerts an hour, live re-checks a tick, fewest held-out bets that can count as a pass
+NO_BOOK = "The live order book could not be read, so there is no current price."
 PENDING = "No call yet: the price still needs a live check."
 stop = threading.Event()
 _cache = {}
@@ -181,7 +183,7 @@ def evidence(series):
 def fires():
     """The frozen crypto rule's one bet per window: the first logged decision minute that qualifies. Same as crypto_live.scoreboard."""
     usable = []
-    for x in lines(FORECASTS):
+    for x in by_source(lines(FORECASTS))[0]:  # forecasts made from cached quotes are no basis for a call
         try:
             kind, thr = RULE[x["coin"]]
             p = x["p"][kind]
@@ -317,9 +319,11 @@ def judge(ticker, title, group, side, q, price=None, now=None, m=None, live=Fals
 
     if not q.get("open", True) or (q.get("closes") and now >= q["closes"]):
         return end("unknown", "This market is closed.")
+    if q.get("why"):
+        return end("unknown", q["why"])
     bid, ask = q.get("bid"), q.get("ask")
     if not (num(bid) and num(ask) and 0 < bid < ask < 1):
-        return end("unknown", "There is no price on both sides, so there is nothing to compare with.")
+        return end("unknown", "Nobody is quoting one of the two sides, so there is nothing to compare with.")
     offer, best, mid = (ask, bid, (bid + ask) / 2) if side == "yes" else (1 - bid, 1 - ask, 1 - (bid + ask) / 2)
     offer, best, mid = round(offer, 6), round(best, 6), round(mid, 6)
     price = row["price"] = offer if price is None else price
@@ -398,14 +402,29 @@ def when(s):
     return datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp() if s else None
 
 
-def quote(m, now=None):
-    """The YES quote. `now` is when we asked, so a slow answer counts as old."""
-    n = lambda k: float(m.get(k) or 0)
+def quote(m, book=None):
+    """A YES quote: prices, sizes and time from the order book only, status and closing time from the listing `m`, whose prices are cached and never used."""
     ends = [t for t in (when(m.get("close_time")), when(m.get("expected_expiration_time"))) if t]
-    if m.get("close_time") and ends and min(ends) < (now or time.time()):
+    if m.get("close_time") and ends and min(ends) < time.time():
         ends = [when(m["close_time"])]  # a late game is still open after its expected end
-    return dict(bid=n("yes_bid_dollars"), ask=n("yes_ask_dollars"), bid_n=n("yes_bid_size_fp"), ask_n=n("yes_ask_size_fp"),
-                ts=now or time.time(), closes=min(ends) if ends else None, open=m.get("status") in ("active", "open"))
+    b = book or dict(bid=None, ask=None, bid_n=0.0, ask_n=0.0, ts=None, why=NO_BOOK)
+    return b | dict(closes=min(ends) if ends else None, open=m.get("status") in ("active", "open"))
+
+
+def read_books(tickers):
+    """Order books for up to 100 contracts. Empty after any failure: a missing book means unknown, never an older or cached price."""
+    try:
+        return books(client(), tickers)
+    except (RuntimeError, httpx.HTTPError, KeyError, TypeError, ValueError) as e:
+        shout("order books", e)
+        return {}
+
+
+def live_quotes(tickers):
+    """{ticker: quote} fetched now in two requests. The books come second, so they are the freshest part."""
+    ms = {m["ticker"]: m for m in (client().get("/markets", tickers=",".join(tickers), limit=BATCH) or {}).get("markets") or []}
+    b = read_books(tickers) if ms else {}
+    return {t: quote(ms[t], b.get(t)) for t in tickers if t in ms}
 
 
 def group_of(series, category=None):
@@ -455,7 +474,6 @@ def check(ticker, side, price=None):
     series = ticker.split("-")[0]
     s = series_info(series)
     try:
-        t0 = time.time()
         m = (client().get(f"/markets/{ticker}") or {}).get("market")
     except httpx.HTTPStatusError as e:
         raise ValueError(f"Kalshi rejected that ticker (HTTP {e.response.status_code}).") from None
@@ -463,7 +481,7 @@ def check(ticker, side, price=None):
         raise ValueError(f"Kalshi has no market called {ticker}.")
     title = next((x.get("title") for x in opp_rows() if x["ticker"] == ticker), None)
     title = title or " · ".join(x for x in (clean(m.get("title")), clean(m.get("yes_sub_title"))) if x)
-    return judge(ticker, title, group_of(series, s["category"]), side, quote(m, t0), price, live=True, fees=s["fees"])
+    return judge(ticker, title, group_of(series, s["category"]), side, quote(m, read_books([ticker]).get(ticker)), price, live=True, fees=s["fees"])
 
 
 # ---------- alerts ----------
@@ -491,7 +509,8 @@ def shout(what, e):
 class Board:
     """Calls and alerts live only in the log file, so a restart changes nothing."""
     def __init__(self, alerts=True):
-        self.alerts, self.quotes, self.nfl_ts, self.tried = alerts, {}, 0.0, {}
+        self.alerts, self.quotes, self.tried = alerts, {}, {}
+        self.listed, self.list_ts, self.asked, self.saved = {}, 0.0, {}, 0.0  # open NFL contracts, and when each book was last read
         self.scan, self.scan_ts = None, 0.0
 
     @property
@@ -511,22 +530,27 @@ class Board:
         """Saves a call once. An unproven one is replaced if it later becomes good."""
         old = self.calls.get(call_key(r))
         if num(r["fee"]) and (r["verdict"] == "good" and (not old or old["verdict"] != "good") or r["verdict"] == "unproven" and not old):
-            self.write(dict(call=r))
+            self.write(dict(call=r | dict(src="book")))  # older calls have no src and used cached quotes
 
     def settle(self, ticker, y):
         self.write(dict(settle=ticker, y=y))
 
-    def confirm(self, r, extra=()):
-        """The same trade judged again on a quote fetched now, after every other good call has used its share of the limits."""
+    def confirm(self, r, q, extra=()):
+        """The same trade judged again on quote q, fetched just now, after every other good call has used its share of the limits."""
         try:
-            fees, t0 = series_info(r["ticker"].split("-")[0])["fees"], time.time()
-            m = (client().get(f"/markets/{r['ticker']}") or {}).get("market")
             h = history()
-            if m and h is not None:
-                return judge(r["ticker"], r["title"], r["group"], r["side"], quote(m, t0), live=True, fees=fees, calls=[*h[0].values(), *extra])
+            if q and h is not None:
+                return judge(r["ticker"], r["title"], r["group"], r["side"], q, live=True, fees=series_info(r["ticker"].split("-")[0])["fees"], calls=[*h[0].values(), *extra])
         except (RuntimeError, httpx.HTTPError, KeyError, TypeError, ValueError) as e:
             shout(r["ticker"], e)
         return r | dict(verdict="unknown", max_stake=0.0, reason="The price could not be checked again, so there is no call.")
+
+    def requote(self, rows):
+        try:
+            return live_quotes([r["ticker"] for r in rows]) if rows else {}
+        except (RuntimeError, httpx.HTTPError, KeyError, TypeError, ValueError) as e:
+            shout("requote", e)
+            return {}
 
     def best(self, ticker, title, group, q, **k):
         """The better of the two sides."""
@@ -547,6 +571,8 @@ class Board:
         for coin, series in COINS.items():
             try:
                 x = view[coin]
+                if x.get("src") != "book":
+                    continue  # written by a version that still used cached quotes
                 q = dict(x, closes=x["close"], ts=x["ts"] if now - x["ts"] <= 45 else None)
                 out.append(self.best(x["ticker"], name(coin, x), "Crypto", q, now=now, fees=series_info(series)["fees"]) | dict(ts=x["ts"]))
             except (KeyError, TypeError, ValueError, AttributeError):
@@ -556,23 +582,40 @@ class Board:
     def nfl(self, now):
         opps = opp_rows()
         names = sorted({x["ticker"].split("-")[0] for x in opps})
-        if opps and now - self.nfl_ts > NFL_S:
-            self.nfl_ts = now
+        if opps and now - self.list_ts > LIST_S:
+            self.list_ts = now
             for s in names:
                 try:
-                    t0 = time.time()
-                    got = {m["ticker"]: quote(m, t0) for m in client().pages("/markets", "markets", limit=1000, series_ticker=s, status="open")}
-                    self.quotes = {t: q for t, q in self.quotes.items() if t.split("-")[0] != s} | got  # contracts no longer listed drop out
+                    got = {m["ticker"]: {k: m.get(k) for k in ("close_time", "expected_expiration_time", "status")}
+                           for m in client().pages("/markets", "markets", limit=1000, series_ticker=s, status="open")}
+                    self.listed = {t: m for t, m in self.listed.items() if t.split("-")[0] != s} | got  # contracts no longer listed drop out
                 except (RuntimeError, httpx.HTTPError, KeyError, TypeError, ValueError) as e:
-                    shout(s, e)  # old quotes stay and soon count as stale
+                    shout(s, e)
+                    self.list_ts = now - LIST_S + 60  # try again in a minute
+        self.reread([x["ticker"] for x in opps if x["ticker"] in self.listed], now)
+        if opps and time.time() - self.saved > 30:
+            self.saved = time.time()
             save(QUOTES, dict(ts=time.time(), fees={s: series_info(s)["fees"] for s in names}, quotes=self.quotes))
-            now = time.time()
+        now = time.time()
         rows = []
         for x in opps:
             # The scan does not say when it saw each price, so without a quote of our own the age is unknown.
             q = self.quotes.get(x["ticker"]) or dict(bid=x["bid"], ask=x["ask"], bid_n=0, ask_n=0, ts=None, closes=None)
             rows.append(self.best(x["ticker"], x.get("title"), "NFL", q, now=now, m=nfl_model(x, now), fees=series_info(x["ticker"].split("-")[0])["fees"]))
         return rows
+
+    def reread(self, tickers, now):
+        """Reads the order books that are due, longest-unread first: a few batches a tick, or everything after a start."""
+        self.quotes = {t: q for t, q in self.quotes.items() if t in self.listed}
+        due = sorted(tickers, key=lambda t: self.asked.get(t, 0))
+        late = sum(now - self.asked.get(t, 0) > FRESH for t in due)
+        for i in range(0, max(late, math.ceil(len(due) / BATCH * TICK / CYCLE_S) * BATCH if due else 0), BATCH):
+            part = due[i:i + BATCH]
+            got = read_books(part) if part else None
+            if not got:
+                break  # the old quotes stay and soon count as too old; the next tick tries again
+            self.asked |= dict.fromkeys(part, now)
+            self.quotes |= {t: quote(self.listed[t], got.get(t)) for t in part}
 
     def results(self, now):
         known = {x["settle"]: x["y"] for x in lines(FORECASTS) if isinstance(x.get("settle"), str) and num(x.get("y"))}
@@ -590,8 +633,10 @@ class Board:
         """Re-quotes every would-be good row, best first, and drops any whose quote has aged by the time all are done."""
         done, calls = [], self.calls
         wait = [i for i, r in enumerate(rows) if r["reason"] == PENDING]
-        for i in sorted(wait, key=lambda i: (calls.get(call_key(rows[i]), {}).get("verdict") != "good", -rows[i]["ev"]))[:CHECKS]:
-            rows[i] = self.confirm(rows[i], done)
+        wait = sorted(wait, key=lambda i: (calls.get(call_key(rows[i]), {}).get("verdict") != "good", -rows[i]["ev"]))[:CHECKS]
+        live = self.requote([rows[i] for i in wait])
+        for i in wait:
+            rows[i] = self.confirm(rows[i], live.get(rows[i]["ticker"]), done)
             if rows[i]["verdict"] == "good":
                 done.append(rows[i])
         now = time.time()
@@ -606,7 +651,7 @@ class Board:
             sent = h[1]
             if any(bet_group(t) == bet_group(r["ticker"]) for t, _ in sent) or sum(now - t < 3600 for t in sent.values()) >= PER_HOUR:
                 continue
-            r = self.confirm(r)
+            r = self.confirm(r, self.requote([r]).get(r["ticker"]))
             if r["verdict"] == "good" and time.time() - r["ts"] <= GOOD_S:
                 self.write(dict(alert=(r["ticker"], r["side"]), ts=now))  # saved first, so a crash cannot repeat it
                 notify(r)

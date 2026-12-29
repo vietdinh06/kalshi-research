@@ -49,7 +49,7 @@ def crypto():
         at = time.strftime("%I:%M %p", time.localtime(x["close"])).lstrip("0")
         rows.append(dict(ticker=x["ticker"], title=f"{coin} 15-minute window ending {at}", plain=f"{coin} ends at or above ${x['strike']:,.2f} at {at}",
                          plain_no=f"{coin} ends below ${x['strike']:,.2f} at {at}", chance=x["p"][RULE[coin][0]], bid=x["bid"], ask=x["ask"], quote_ts=x["ts"], forecast_ts=minute,
-                         event=str(int(x["close"])), closes=x["close"], why=f"{coin} was at ${x['price']:,.2f}."))
+                         event=str(int(x["close"])), closes=x["close"], why=f"{coin} was at ${x['price']:,.2f}.", src=x.get("src")))
     return dict(ts=d.get("ts"), name="crypto", rule=sim.TEXT["crypto"], note=sim.NOTE["crypto"], every=5, rows=rows)
 
 
@@ -114,7 +114,7 @@ class Desk:
         return not o or x["ticker"] in self.held or x["forecast_ts"] - o["forecast_ts"] >= AGAIN or any(abs(x[k] - o[k]) >= SAME - 1e-9 for k in ("chance", "bid", "ask"))
 
     def write(self, rows, now):
-        new = [{k: x[k] for k in ("ticker", "event", "chance", "bid", "ask", "quote_ts", "forecast_ts", "closes")} | dict(logged=round(now, 1))
+        new = [{k: x[k] for k in ("ticker", "event", "chance", "bid", "ask", "quote_ts", "forecast_ts", "closes")} | dict(logged=round(now, 1)) | ({"src": x["src"]} if x.get("src") else {})
                for x in rows if now < min(x["closes"], x.get("starts") or math.inf) and self.fresh(x)]
         if not new:
             return

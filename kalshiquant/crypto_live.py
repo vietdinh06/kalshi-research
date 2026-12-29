@@ -2,7 +2,8 @@
 python -m kalshiquant.crypto_live freeze | run | stop
 
 The coefficients are frozen in reports/crypto_frozen.json, so everything logged after that date is a forward test."""
-import json, os, signal, sys, threading, time
+import json, signal, sys, threading, time
+from types import SimpleNamespace
 import httpx, numpy as np, pandas as pd
 from scipy.stats import norm
 from sklearn.linear_model import LinearRegression, LogisticRegression
@@ -96,9 +97,40 @@ def predict(x, mid, k, z):
     return out
 
 
+class Timed:
+    """Any Kalshi client, noting when each request was made, so a slow answer counts as old."""
+    def __init__(self, api):
+        self.api, self.sent = api, 0.0
+
+    def get(self, path, **params):
+        self.sent = time.time()
+        r = self.api.get(path, **params)
+        if r is None:
+            raise RuntimeError(f"{path}: not found")
+        return r
+
+
+def books(api, tickers):
+    """{ticker: bid, ask, bid_n, ask_n, ts} from the order book, at most 100 tickers. /markets is cached and runs 8 to 20 seconds behind.
+    A side nobody quotes is None."""
+    from .sim import Quotes  # here, because sim imports this file
+    return Quotes.books(Timed(api), list(tickers))
+
+
 def quote(api, ticker):
-    m = api.get(f"/markets/{ticker}")["market"]
-    return {k: float(m[v] or 0) for k, v in dict(bid="yes_bid_dollars", ask="yes_ask_dollars", bid_n="yes_bid_size_fp", ask_n="yes_ask_size_fp").items()}
+    """The live order book, or None when a side is empty: then there is no midpoint and so no forecast."""
+    q = books(api, [ticker]).get(ticker)
+    if not q or q["bid"] is None or q["ask"] is None or not 0 < q["bid"] < q["ask"] < 1:
+        return None
+    return {k: q[k] for k in ("bid", "ask", "bid_n", "ask_n")}
+
+
+def by_source(rows):
+    """(order-book rows, older rows with no source, which used cached quotes). The two are never judged together.
+    A window that has both is left out of the first group, because its first decision may rest on a cached quote."""
+    old = [x for x in rows if x.get("src") != "book"]
+    mixed = {x.get("ticker") for x in old}
+    return [x for x in rows if x.get("src") == "book" and x.get("ticker") not in mixed], old
 
 
 def scoreboard(rows):
@@ -129,6 +161,50 @@ def scoreboard(rows):
     return out
 
 
+def forecast(f, api, z):
+    """(what the page and the play-money desk see, the row to log or None) for one coin now, or None. Version 1 only."""
+    m = f.market()
+    if not m:
+        return None
+    minute = int(time.time()) // 60 * 60
+    k = (minute - m["open"]) // 60
+    if time.time() - minute < 3 or not 1 <= k <= 13:
+        return None  # give the exchange a moment to publish the finished minute
+    f.candles(minute)
+    x = f.row(z, minute)
+    q = quote(api, m["ticker"]) if x is not None else None
+    if q is None:
+        return None
+    p = predict(x, (q["bid"] + q["ask"]) / 2, min(MINUTES, key=lambda a: abs(a - k)), z["coins"][f.coin])
+    now, price = time.time(), float(x.close.iloc[0])
+    seen = dict(ticker=m["ticker"], strike=m["strike"], close=m["close"], price=price, ts=now, **q, src="book", p=p, vol=float(x.sig.iloc[0] * np.sqrt(900)))
+    if k not in MINUTES or now - minute >= 40 or q["ask"] - q["bid"] > .05 + 1e-9:
+        return seen, None
+    return seen, dict(coin=f.coin, ticker=m["ticker"], k=k, ts=now, minute=minute, close=m["close"], strike=m["strike"], price=price, **q, src="book", p=p)
+
+
+def version2(f, r, wait=1.0):
+    """(crypto_v2's forecasts for a logged row or None, what went wrong or None). For comparison only: nothing bets on them.
+    It works on copies in its own thread, so an error or a hang costs the row nothing but its v2 field."""
+    out = {}
+    feed = SimpleNamespace(coin=f.coin, cur=dict(ticker=r["ticker"], open=r["close"] - 900, close=r["close"], strike=r["strike"]), bars=dict(f.bars), strikes=dict(f.strikes))
+
+    def work():
+        try:
+            from . import crypto_v2
+            out["p"] = crypto_v2.live(feed, r["minute"], (r["bid"] + r["ask"]) / 2)
+            json.dumps(out["p"], allow_nan=False)
+        except BaseException as e:
+            out.clear()
+            out["why"] = f"{type(e).__name__} {str(e)[:200]}"
+    t = threading.Thread(target=work, daemon=True)
+    t.start()
+    t.join(wait)
+    if t.is_alive():
+        return None, "too slow"
+    return out.get("p"), out.get("why")
+
+
 def run():
     if not pid.claim(PID, "crypto_live"):
         sys.exit("Already running.")
@@ -149,34 +225,43 @@ def run():
         with LOG.open("a") as f:
             f.write(json.dumps(o) + "\n")
 
+    def publish():
+        book, old = by_source(rows)
+        tmp = VIEW.with_suffix(".tmp")
+        tmp.write_text(json.dumps(dict(ts=time.time(), now=view, score=scoreboard(book), since=book[0]["ts"] if book else None,
+                                       score_cached=scoreboard(old), since_cached=old[0]["ts"] if old else None, errors=errs)))
+        tmp.replace(VIEW)
+
     while not stop.is_set():
-        t0 = time.time()
+        t0, new = time.time(), []
         for c, f in feeds.items():
             try:
-                m = f.market()
-                if not m:
+                got = forecast(f, api, z)
+                if got is None:
                     continue
-                minute = int(time.time()) // 60 * 60
-                k = (minute - m["open"]) // 60
-                if time.time() - minute < 3 or not 1 <= k <= 13:
-                    continue  # give the exchange a moment to publish the finished minute
-                f.candles(minute)
-                x = f.row(z, minute)
-                if x is None:
-                    continue
-                q = quote(api, m["ticker"])
-                near = min(MINUTES, key=lambda a: abs(a - k))
-                p = predict(x, (q["bid"] + q["ask"]) / 2, near, z["coins"][c])
-                view[c] = dict(ticker=m["ticker"], strike=m["strike"], close=m["close"], price=float(x.close.iloc[0]), ts=time.time(), **q, p=p,
-                               vol=float(x.sig.iloc[0] * np.sqrt(900)))
-                if k in MINUTES and (m["ticker"], k) not in done and time.time() - minute < 40 and 0 < q["bid"] < q["ask"] < 1 and q["ask"] - q["bid"] <= .05 + 1e-9:
-                    r = dict(coin=c, ticker=m["ticker"], k=k, ts=time.time(), minute=minute, close=m["close"], strike=m["strike"], price=float(x.close.iloc[0]), **q, p=p)
-                    write(r)
-                    done.add((m["ticker"], k))
-                    rows.append(r | {"y": None})
+                view[c], row = got
+                if row and (row["ticker"], row["k"]) not in done:
+                    new.append((f, row))
             except Exception as e:  # keep going after a failed request, but show it
                 errs += 1
                 print(time.strftime("%F %T"), c, type(e).__name__, str(e)[:200], flush=True)
+        publish()  # version 1 goes out before version 2 is even started
+        for f, r in new:
+            try:
+                v2, why = version2(f, r)
+            except Exception as e:
+                v2, why = None, type(e).__name__
+            if why:
+                print(time.strftime("%F %T"), r["coin"], "version 2:", why, flush=True)
+            r = r | dict(v2=v2)
+            try:
+                write(r)
+            except OSError as e:
+                errs += 1
+                print(time.strftime("%F %T"), r["coin"], "log:", e, flush=True)
+                continue
+            done.add((r["ticker"], r["k"]))
+            rows.append(r | {"y": None})
         for tk in {x["ticker"] for x in rows if x["y"] is None and time.time() > x["close"] + 20}:
             try:
                 m = api.get(f"/markets/{tk}")["market"]
@@ -189,9 +274,7 @@ def run():
             except Exception as e:
                 errs += 1
                 print(time.strftime("%F %T"), tk, type(e).__name__, str(e)[:200], flush=True)
-        tmp = VIEW.with_suffix(".tmp")
-        tmp.write_text(json.dumps(dict(ts=time.time(), now=view, score=scoreboard(rows), errors=errs, since=rows[0]["ts"] if rows else None)))
-        tmp.replace(VIEW)
+        publish()
         stop.wait(max(1, 10 - (time.time() - t0)))
     pid.release(PID)
 

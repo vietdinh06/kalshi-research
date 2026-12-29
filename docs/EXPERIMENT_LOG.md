@@ -223,3 +223,11 @@ Only stories first seen after 2026-12-29 22:36 UTC count. The rule that always l
   After 5 p.m. local standard time no chances are shown, because the high has probably happened.
 - Side-by-side check on 2026-12-26 to 12-28: bulletins, posting times, recent misses, centre and spread are identical in all 120 city decisions.
   With the test's prices, the final chance differs by at most 0.05 points on 465 contracts, from the January refit.
+
+## Crypto forward test moved to live order-book prices, 2026-12-29 about 17:15 CST
+Formulas and rule unchanged. Rows before the change have no `src` and are judged separately; windows with both kinds are excluded. Version 2 is logged for comparison only:
+judge `formula v2` against `formula alone` on the same rows by log loss in six-hour blocks, once, 8 weeks after logging starts.
+
+## NFL side-by-side log, plan fixed 2026-12-29 before its first game
+Old model, version 2 and Kalshi, saved at the same moment before each kickoff. One primary comparison: total points, version 2 against Kalshi, last-hour snapshot, resampled by game, one look at 440 games.
+That takes until about the middle of the 2028 season. Accuracy only, no betting rule. Details: `docs/experiments/nfl_v2.md`.

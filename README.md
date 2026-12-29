@@ -35,10 +35,12 @@ Runs at http://127.0.0.1:8765 and is reachable only from the same computer.
 | Trades | A verdict on each contract, and a box to check any Kalshi contract | Live |
 | NFL | Likeliest winners, all games, and trades ranked by chance or value, with price charts | Live |
 | Crypto | Live Bitcoin and Ethereum forecasts against Kalshi's price | Live |
-| Weather | Predicted highs by city against Kalshi's odds | Page ready, live forecasts being connected |
-| Trading desks | A separate play-money account and chart for each type of market | NFL and crypto running since 2026-12-29; other desks to follow |
+| Weather | Predicted highs by city against Kalshi's odds | Live. The model lost to Kalshi, so where they differ, trust Kalshi |
+| Trading desks | A separate play-money account and chart for each type of market | Six desks running since 2026-12-29: NFL, crypto, other sports, weather, crypto price levels, gas prices |
 | News | Stories and sentiment for whatever is being tracked | Live since 2026-12-29. Background only; labels are sometimes wrong |
 | Progress, Signals, Backtest, Repo audit | Build log, raw model output, test results, code reviewed | Live |
+
+Trade verdicts and crypto forecasts use live order-book prices. NFL prices refresh about once a minute.
 
 What the verdicts mean:
 
@@ -75,6 +77,7 @@ Run each with `.venv/bin/python -m`.
 | `kalshiquant.scan` | Prices open NFL contracts once |
 | `kalshiquant.desks run` / `stop` | Runs the play-money accounts, which bet without having passed a test |
 | `kalshiquant.scorecard once` | Grades every forecast against Kalshi's price |
+| `kalshiquant.nfl_track run` / `stop` | Logs old, new and Kalshi NFL chances before each kickoff |
 | `kalshiquant.news run` / `stop` | Collects and scores news for whatever is being tracked |
 | `kalshiquant.record` / `record stop` | Records order books for later tests |
 | `kalshiquant.crypto_live run` / `stop` | Logs crypto forecasts before each result is known |

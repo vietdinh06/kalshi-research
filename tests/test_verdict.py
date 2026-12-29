@@ -15,10 +15,15 @@ PASS = dict(thr=.02, passed=True, test_n=150, test_roi=.05, test_lo=.01, test_hi
 class World:
     """Every file and request the verdict code uses, kept in a temporary folder. It is also the fake Kalshi client."""
     def __init__(self):
-        self.markets, self.asked, self.sent, self.now, self.series = {}, [], [], time.time(), {}
+        self.markets, self.books, self.asked, self.sent, self.now, self.series = {}, {}, [], [], time.time(), {}
 
-    def get(self, path, **_):
+    def get(self, path, tickers=(), **_):
         self.asked.append(path)
+        if path == "/markets/orderbooks":
+            assert 1 <= len(tickers) <= 100  # Kalshi refuses more
+            return {"orderbooks": [{"ticker": t, "orderbook_fp": self.books[t]} for t in tickers if t in self.books]}
+        if path == "/markets":
+            return {"markets": [self.markets[t] for t in tickers.split(",") if t in self.markets]}
         k = path.split("/")[-1]
         if path.startswith("/series/"):
             got = self.series.get(k, dict(fee_type=SERIES.get(k), fee_multiplier=1, category="Climate and Weather"))
@@ -48,8 +53,10 @@ class World:
             self.market(t, bid, ask)
 
     def market(self, t, bid, ask, title="Baltimore wins", status="active", closes=5 * 3600):
-        self.markets[t] = dict(ticker=t, title=title, yes_sub_title="", status=status, yes_bid_dollars=str(bid), yes_ask_dollars=str(ask), yes_bid_size_fp="100000",
-                               yes_ask_size_fp="100000", close_time=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(self.now + closes)))
+        """The cached prices are wrong on purpose: any code that reads them fails the test."""
+        self.books[t] = dict(yes_dollars=[["0.0010", "5"], [str(bid), "100000"]] if bid else [], no_dollars=[["0.0010", "5"], [str(round(1 - ask, 6)), "100000"]] if ask else [])
+        self.markets[t] = dict(ticker=t, title=title, yes_sub_title="", status=status, yes_bid_dollars="0.0200", yes_ask_dollars="0.0300", yes_bid_size_fp="7",
+                               yes_ask_size_fp="7", close_time=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(self.now + closes)))
 
     def nfl(self, passed, fair=.5, bid=.49, ask=.5, thr=.02, age=0, kick=3600, title="Baltimore (BAL at CIN)", lo=None):
         lo = (.01 if passed else -.4) if lo is None else lo
@@ -62,7 +69,7 @@ class World:
         self.put(V.REPORTS / "crypto.json", dict(final=True, chosen=dict(BTC=dict(thr=.04, passed=passed, test_trades=174, late_roi=.03, test_roi=.11, test_lo=.01 if passed else -.12, test_hi=.45))))
         self.approve("crypto.json", "KXBTC15M")
         ts = self.now - age
-        x = dict(coin="BTC", ticker=BTC, k=5, ts=ts, close=self.now + 300, strike=48005.75, bid=bid, ask=ask, bid_n=500, ask_n=500, p={"price + formula + momentum": p})
+        x = dict(coin="BTC", src="book", ticker=BTC, k=5, ts=ts, close=self.now + 300, strike=48005.75, bid=bid, ask=ask, bid_n=500, ask_n=500, p={"price + formula + momentum": p})
         V.FORECASTS.write_text(json.dumps(x) + "\n" + (json.dumps(dict(settle=BTC, y=settle)) + "\n" if settle is not None else ""))
         self.put(V.VIEW, dict(ts=ts, now=dict(BTC=x)))
         self.market(BTC, bid, ask, title="BTC price up in next 15 mins?", closes=300)
@@ -231,7 +238,7 @@ def test_crypto_matches_the_frozen_scoreboard(monkeypatch):
     g, rows = random.Random(3), []
     for i in range(400):
         b = g.randint(1, 95) / 100
-        rows.append(dict(coin="BTC", ticker=f"T-{i // 4}", ts=i, close=i, strike=1.0, bid=b, ask=b + .01, bid_n=g.choice([0, .5, 900]), ask_n=900, y=1,
+        rows.append(dict(coin="BTC", src="book", ticker=f"T-{i // 4}", ts=i, close=i, strike=1.0, bid=b, ask=b + .01, bid_n=g.choice([0, .5, 900]), ask_n=900, y=1,
                          p={k: min(.99, max(.01, b + g.uniform(-.15, .15))) for k in ("formula alone", "price + formula + momentum")}))
     monkeypatch.setattr(V, "lines", lambda p: rows)
     assert sum(f["bet"] for f in V.fires().values()) == scoreboard(rows)["BTC"]["bets"] > 20
@@ -241,7 +248,7 @@ def test_one_alert_per_trade_after_a_live_requote(w):
     w.nfl(True, fair=.60)
     b = V.Board()
     b.tick(); b.tick()
-    assert f"/markets/{NFL}" in w.asked
+    assert w.asked[-2:] == ["/markets", "/markets/orderbooks"] and f"/markets/{NFL}" not in w.asked
     V.Board().tick()  # still once after a restart
     assert len(w.sent) == 1 and out()["counts"]["good"] == 1
 
@@ -345,13 +352,12 @@ def clock(monkeypatch):
 def test_good_row_is_dropped_when_its_quote_ages_before_writing(w, clock, monkeypatch):
     a, b = "KXNFLGAME-27JAN03AAABBB-AAA", "KXNFLGAME-27JAN03CCCDDD-CCC"
     w.many([a, b], fair=[.71, .70])
-    real = w.get
+    real = V.Board.confirm
 
-    def slow(path, **k):
-        r = real(path, **k)
-        clock.off += 11 if path.endswith(b) else 0
-        return r
-    monkeypatch.setattr(w, "get", slow)
+    def slow(self, r, *k):
+        clock.off += 11 if r["ticker"] == b else 0
+        return real(self, r, *k)
+    monkeypatch.setattr(V.Board, "confirm", slow)
     V.Board().tick()
     assert out()["counts"]["good"] == 0 and not w.sent
 
@@ -537,3 +543,112 @@ def test_quotes_are_saved_with_their_own_times_and_fees(w):
     q = json.loads(V.QUOTES.read_text())
     assert q["fees"] == dict(KXNFLGAME=dict(mult=1.0, maker=True)) and q["quotes"][NFL]["ask"] == .5 and abs(q["quotes"][NFL]["ts"] - time.time()) < 5
     assert not V.QUOTES.with_suffix(".tmp").exists()
+
+
+# ---------- order-book quotes ----------
+def no_book(w, monkeypatch, how):
+    """The order book stops answering while the cached listing still does."""
+    real = w.get
+
+    def get(path, **k):
+        if path != "/markets/orderbooks":
+            return real(path, **k)
+        if isinstance(how, Exception):
+            raise how
+        return how
+    monkeypatch.setattr(w, "get", get)
+
+
+FAILURES = [RuntimeError("429"), V.httpx.ConnectError("down"), None, {}, {"orderbooks": None}, {"orderbooks": []}, {"orderbooks": [{"ticker": NFL}]},
+            {"orderbooks": [{"ticker": NFL, "orderbook_fp": {"yes_dollars": [["x", "1"]]}}]}]
+
+
+def test_check_uses_the_book_and_not_the_cached_quote(w):
+    w.nfl(True, fair=.60, bid=.49, ask=.50)
+    m = w.markets[NFL]
+    r = V.check(NFL, "yes")
+    assert (m["yes_bid_dollars"], m["yes_ask_dollars"]) == ("0.0200", "0.0300") and (r["price"], r["verdict"]) == (.50, "good")
+    assert V.check(NFL, "no")["price"] == pytest.approx(.51)
+    w.market(NFL, .60, .61)
+    assert V.check(NFL, "yes")["price"] == .61
+
+
+@pytest.mark.parametrize("how", FAILURES)
+def test_a_failed_book_is_unknown_everywhere(w, monkeypatch, how):
+    w.nfl(True, fair=.60)
+    w.markets[NFL] |= dict(yes_bid_dollars="0.4900", yes_ask_dollars="0.5000")  # a fallback to these would say good
+    assert V.check(NFL, "yes")["verdict"] == "good"
+    no_book(w, monkeypatch, how)
+    r = V.check(NFL, "yes")
+    assert r["verdict"] == "unknown" and "order book" in r["reason"] and r["price"] is None
+    V.Board().tick()
+    assert out()["counts"]["good"] == 0 and not w.sent and all(x["verdict"] == "unknown" for x in out()["rows"] if x["ticker"] == NFL)
+
+
+@pytest.mark.parametrize("bid,ask", [(None, .5), (.49, None), (None, None)])
+def test_an_empty_side_is_unknown(w, bid, ask):
+    w.nfl(True, fair=.60)
+    w.market(NFL, bid, ask)
+    w.markets[NFL] |= dict(yes_bid_dollars="0.4900", yes_ask_dollars="0.5000")
+    r = V.check(NFL, "yes")
+    assert r["verdict"] == "unknown" and "Nobody is quoting" in r["reason"]
+    V.Board().tick()
+    assert out()["counts"]["good"] == 0 and not w.sent
+
+
+def test_book_lost_between_the_pass_and_the_requote_is_not_good(w, monkeypatch):
+    w.nfl(True, fair=.60)
+    b, real = V.Board(), V.Board.requote
+
+    def lose(self, rows):
+        no_book(w, monkeypatch, RuntimeError("timeout"))
+        return real(self, rows)
+    monkeypatch.setattr(V.Board, "requote", lose)
+    b.tick()
+    assert out()["counts"]["good"] == 0 and not w.sent
+
+
+def test_books_are_read_in_batches_and_every_contract_stays_fresh(w, clock, monkeypatch):
+    from kalshiquant import crypto_live
+    monkeypatch.setattr(crypto_live, "time", clock)
+    ts = [f"KXNFLGAME-27JAN03G{i:04}-A" for i in range(1776)]
+    w.many(ts)
+    b, n = V.Board(), lambda: w.asked.count("/markets/orderbooks")
+    b.listed = dict(w.markets)
+    w.asked.clear()
+    b.reread(ts, V.time.time())
+    assert n() == 18 and len(b.quotes) == 1776
+    start = n()
+    for _ in range(30):  # five minutes
+        clock.off += V.TICK
+        b.reread(ts, V.time.time())
+        assert max(V.time.time() - q["ts"] for q in b.quotes.values()) <= 80
+    assert n() - start == 90  # 18 a minute
+
+
+def test_a_contract_that_leaves_the_listing_loses_its_quote(w):
+    w.nfl(False)
+    b = V.Board()
+    b.tick()
+    assert NFL in b.quotes
+    w.markets.clear()
+    b.list_ts = 0
+    b.tick()
+    assert NFL not in b.quotes and NFL not in b.listed
+
+
+def test_crypto_view_without_an_order_book_source_is_not_judged(w):
+    w.btc(True, p=.70)
+    assert V.check(BTC, "yes")["verdict"] == "good"
+    w.put(V.VIEW, dict(ts=w.now, now=dict(BTC={k: v for k, v in json.loads(V.VIEW.read_text())["now"]["BTC"].items() if k != "src"})))
+    V.FORECASTS.write_text(V.FORECASTS.read_text().replace('"src": "book", ', ""))
+    V._cache.clear()
+    V.Board().tick()
+    assert out()["counts"]["good"] == 0 and V.check(BTC, "yes")["verdict"] != "good" and not V.fires()
+
+
+def test_new_calls_carry_their_source(w):
+    w.nfl(True, fair=.60)
+    V.Board().tick()
+    calls = [json.loads(x)["call"] for x in V.LOG.read_text().splitlines() if "call" in json.loads(x)]
+    assert calls and all(c["src"] == "book" for c in calls)

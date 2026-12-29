@@ -8,7 +8,7 @@ from datetime import datetime
 from pathlib import Path
 import httpx, numpy as np
 from .config import API, DATA, STATE
-from .crypto_live import RULE
+from .crypto_live import RULE, by_source
 from .kalshi import PUBLIC, Kalshi
 
 RATE, CALLS, BATCH, RETRY_S = .3, 3, 100, 600  # Kalshi requests a second, requests per pass, tickers per request, wait before asking again
@@ -167,7 +167,7 @@ class Log:
 
 
 def desk_row(x):
-    return dict(ticker=str(x["ticker"]), event=str(x.get("event") or x["ticker"]), p=value(x.get("chance")), mid=midpoint(x.get("bid"), x.get("ask")),
+    return dict(src=x.get("src"), ticker=str(x["ticker"]), event=str(x.get("event") or x["ticker"]), p=value(x.get("chance")), mid=midpoint(x.get("bid"), x.get("ask")),
                 quoted=when(x.get("quote_ts")), made=when(x.get("forecast_ts")), closes=when(x.get("closes")))
 
 
@@ -175,7 +175,7 @@ def crypto_row(x):
     if "settle" in x:
         return dict(settle=str(x["settle"]), y=value(x["y"]))
     # BTC and ETH move together, so one 15-minute window is one event
-    return dict(ticker=str(x["ticker"]), event=str(x["close"]), p=value((x.get("p") or {}).get(RULE[x["coin"]][0])), mid=midpoint(x.get("bid"), x.get("ask")),
+    return dict(src=x.get("src"), ticker=str(x["ticker"]), event=str(x["close"]), p=value((x.get("p") or {}).get(RULE[x["coin"]][0])), mid=midpoint(x.get("bid"), x.get("ask")),
                 quoted=when(x.get("ts")), made=when(x.get("minute")), closes=when(x["close"]))
 
 
@@ -235,9 +235,12 @@ class Card:
         for f in sorted(self.live.glob("desk_*.jsonl")):
             out[f.stem.removeprefix("desk_")] = (self.rows(f, desk_row), [])
         c = self.rows(self.live / "crypto_forecasts.jsonl", crypto_row)
-        if c:
+        if c or "crypto" in out:
+            # Rows without src="book" were made from cached quotes, 8 to 15 seconds old, so they are graded apart.
             known = {x["ticker"] for x in c if "p" in x}  # the crypto desk may log the same forecasts again
-            out["crypto"] = ([x for x in c if "p" in x] + [x for x in out.get("crypto", ([],))[0] if x["ticker"] not in known], [])
+            again = [x for x in out.get("crypto", ([],))[0] if x["ticker"] not in known]
+            book, old = by_source([x for x in c if "p" in x] + again)
+            out["crypto"], out["crypto_cached"] = (book, []), (old, [])
             self.final |= {x["settle"]: x["y"] for x in c if "settle" in x and x["y"] is not None}
         for f in sorted(self.sim.glob("*.jsonl")):
             rows, bets = self.rows(f, sim_row), {}

@@ -106,3 +106,24 @@ Primary rule, over 4 cents. Ranges are 99%, resampled by day.
 - Direct option-implied probabilities, and any strike other than the one sampled per event.
 - Whether Deribit ever revised DVOL.
 - July 1 to November 10 is now used up for these ideas, as are the recent weeks.
+
+## Live desk: rules fixed on 2026-12-29, before its first signal
+Play money only, at the user's request, although the test failed. Code: `kalshiquant/crypto_levels_desk.py`. Expect losses.
+
+- **Model:** the one that was scored, saved in `reports/crypto_levels_frozen.json` (fitted on 2025-07-08 to 2026-06-30, no Kalshi prices). It is never refitted, and
+  the desk calls the test's own functions for the volatility, index gap and forecast.
+- **Times:** the test's: 45 and 20 minutes before an hourly close, 4 hours and 1 hour before the 5 PM close. The desk makes no requests in between.
+- **Rule for the account:** more than 4 cents after fees, spread at most 5 cents, one bet per event.
+- **No row** when an exchange minute is missing in the past day, DVOL is over 3 hours old, the index gap is over 2 hours old, the quote is one-sided or
+  wide, or the answer would come more than 9 seconds after the decision minute.
+
+### Differences from the test
+- The test tried one strike per event, picked by hash from four distances (-1, -0.5, +0.5, +1 standard deviations). The desk offers all four, and the account takes
+  the largest edge. That bets more often and favours the strikes where the model is most wrong, so its return is not a repeat of the test.
+- Stakes are half Kelly, not a flat $50.
+- Quotes are read about 3 seconds after the minute, not at it.
+- At :00 and :15 the newest 15-minute strike may not be published in time. The previous ones are then used, which the test's 2-hour limit allows.
+
+### Live inputs against the test's
+- 12 recent decision minutes, 24 forecasts, 2026-12-27 to 12-28, inputs downloaded again the way the desk does: every chance equals the test's. Leaving out
+  the newest strike moves a chance by at most 0.5 cents. No outcomes were used. Repeat with `python -m kalshiquant.crypto_levels_desk compare`.
