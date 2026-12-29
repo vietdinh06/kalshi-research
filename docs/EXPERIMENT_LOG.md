@@ -213,3 +213,13 @@ but only total points clearly so (+2.6%, +0.6% to +4.4%). Less accurate than Kal
 ## News forward test, plan fixed 2026-12-29 before stories were compared with prices
 Primary rule: trade a team's winner contract on the first clear injury or suspension story, close 60 minutes later, all fees and spreads paid. Judged once, at 150 games, with a 99% interval.
 Only stories first seen after 2026-12-29 22:36 UTC count. The rule that always logs the winner contract was added at about 22:52 UTC. Details: `docs/experiments/news.md`.
+
+### High temperature live desk, frozen 2026-12-29 after the final test (play money and the Weather page only)
+- `reports/weather_frozen.json`: the test's model refitted on all days to 2026-12-28, as its monthly schedule requires for January, with the price step
+  of the final test. `kalshiquant/weather_desk.py` never refits.
+- Signals: the tested price + model chance, only in the first 15 minutes after 21:00 UTC (day before, 18 UTC run) and 15:00 UTC (the day, 12 UTC run).
+  The test's own rule made 10 bets in 89 days, so the play-money account will rarely bet.
+- The Weather page shows the model alone beside Kalshi's price. Live readings are used only to rule out ranges already passed, which was not tested.
+  After 5 p.m. local standard time no chances are shown, because the high has probably happened.
+- Side-by-side check on 2026-12-26 to 12-28: bulletins, posting times, recent misses, centre and spread are identical in all 120 city decisions.
+  With the test's prices, the final chance differs by at most 0.05 points on 465 contracts, from the January refit.

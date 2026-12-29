@@ -6,7 +6,7 @@ from email.utils import parsedate_to_datetime
 import httpx, numpy as np, pandas as pd
 from scipy.stats import norm
 from sklearn.linear_model import LogisticRegression, Ridge
-from .config import DATA, ROOT, STATE
+from .config import DATA, ROOT
 from .fees import fee
 from .ingest import flat, num
 from .kalshi import Kalshi
@@ -55,14 +55,18 @@ def fetch_markets():
     pd.DataFrame(rows.values()).to_parquet(DIR / "markets.parquet")
 
 
-def fetch_highs():
+def highs(first, last):
     """Final daily maximum by station from the NOAA regional climate centers (ACIS)."""
     out = []
     for c, (s, _) in CITY.items():
-        r = httpx.get("https://data.rcc-acis.org/StnData", timeout=60, params=dict(params=json.dumps(dict(sid="K" + s, sdate=str(HIST), edate=str(END), elems="maxt")))).json()
+        r = httpx.get("https://data.rcc-acis.org/StnData", timeout=60, params=dict(params=json.dumps(dict(sid="K" + s, sdate=str(first), edate=str(last), elems="maxt")))).raise_for_status().json()
         out += [("KXHIGH" + c, a, num(b) if b != "M" else None) for a, b in r["data"]]
         time.sleep(1)
-    pd.DataFrame(out, columns=["series", "day", "high"]).to_parquet(DIR / "highs.parquet")
+    return pd.DataFrame(out, columns=["series", "day", "high"])
+
+
+def fetch_highs():
+    highs(HIST, END).to_parquet(DIR / "highs.parquet")
 
 
 HEAD = re.compile(r"^ ?(\S+)\s+NBM\s+V?\S*\s*NBS GUIDANCE\s+(\d+)/(\d+)/(\d{4})\s+(\d\d)00 UTC", re.M)
@@ -381,7 +385,6 @@ def main(final):
     out = json.loads(json.dumps(out), parse_constant=lambda v: None)
     if final:
         REPORT.write_text(json.dumps(out, indent=1))
-    (STATE / "weather.json").write_text(json.dumps(out))
 
 
 if __name__ == "__main__":
