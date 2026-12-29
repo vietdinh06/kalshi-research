@@ -7,7 +7,7 @@ The main agent plans, hands out work, checks results, commits, pushes and talks 
 | trade-verdict | Says whether a trade is good, unproven or bad, and alerts on good ones | `kalshiquant/verdict.py`, `tests/test_verdict.py`, `data/state/verdicts.json`, `data/live/verdicts.jsonl` |
 | trade-verdict (also) | NFL ranking and price history for charts | `kalshiquant/board.py`, `tests/test_board.py` |
 | paper-sim | Two aggressive play-money accounts, NFL and crypto | `kalshiquant/sim.py`, `tests/test_sim.py`, `docs/experiments/sim.md`, `data/sim/`, `data/state/sim.json` |
-| sports-desk | Live play-money signals for NBA, NHL, college basketball and soccer | `kalshiquant/sports_desk.py`, `tests/test_sports_desk.py`, `docs/experiments/sports_desk.md` |
+| sports-desk | Live play-money signals for NBA, NHL and English soccer | `kalshiquant/sports_desk.py`, `tests/test_sports_desk.py`, `docs/experiments/sports_desk.md`, `reports/sports_frozen.json` |
 | repo-review (two) | Reads outside repositories for ideas and risks, never runs them | `docs/repos/<group>.md` |
 | dashboard | The website | `web/`, `kalshiquant/server.py`, `tests/test_server.py` |
 | news-signals | News watchlist, sentiment and its test | `kalshiquant/news.py`, `tests/test_news.py`, `docs/experiments/news.md`, `data/news/`, `data/watchlist.json`, `data/state/news.json` |
