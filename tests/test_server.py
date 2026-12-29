@@ -181,6 +181,30 @@ def test_moves_compare_with_up_to_an_hour_ago(monkeypatch):
     assert at(99999, .8)[0]["was"] is None
 
 
+@pytest.mark.parametrize("age,stale", [(0, False), (110, False), (130, True), (-60, True), (None, True)])
+def test_old_verdicts_are_not_served_as_current(web, tmp_path, monkeypatch, age, stale):
+    rows = [dict(ticker=v, verdict=v, max_stake=9, reason="r") for v in ("good", "unproven", "bad", "unknown")]
+    picks = [dict(ticker=v, verdict=v) for v in ("good", "unproven", "bad")]
+    monkeypatch.setattr(server, "nfl", lambda: dict(ts=1, picks=list(picks), games=[]))
+    (tmp_path / "verdicts.json").write_text(json.dumps(dict(ts=None if age is None else time.time() - age, headline="1 good trade right now", rows=rows,
+                                                            counts=dict(good=1, unproven=2, bad=3, unknown=4), recent=[dict(verdict="good")])))
+    d = web.get("/api/state").json()
+    v, kinds = d["verdicts"], lambda rs: [r["verdict"] for r in rs]
+    assert v["stale"] is stale and v["recent"] == [dict(verdict="good")]
+    if stale:
+        assert v["counts"] == dict(good=0, unproven=0, bad=3, unknown=7) and "out of date" in v["headline"]
+        assert kinds(v["rows"]) == ["unknown", "unknown", "bad", "unknown"] and v["rows"][0]["max_stake"] == 0
+        assert kinds(d["nfl"]["picks"]) == ["unknown", "unknown", "bad"]
+    else:
+        assert v["counts"]["good"] == 1 and v["rows"] == rows and d["nfl"]["picks"] == picks
+
+
+def test_missing_verdicts_also_void_nfl_verdicts(web, monkeypatch):
+    monkeypatch.setattr(server, "nfl", lambda: dict(ts=1, picks=[dict(verdict="good")], games=[]))
+    d = web.get("/api/state").json()
+    assert d["verdicts"] is None and d["nfl"]["picks"][0]["verdict"] == "unknown"
+
+
 def test_a_broken_board_does_not_break_the_page(board):
     assert server.nfl() == dict(ts=1, picks=[dict(chance=None)], games=[])
     board.nfl = lambda: {}["x"]
@@ -220,6 +244,6 @@ def test_state_carries_verdicts_and_survives_bad_files(web, tmp_path):
     f = tmp_path / "verdicts.json"
     assert web.get("/api/state").json()["verdicts"] is None
     f.write_text('{"ts": 1, "rows": [{"fair": NaN}]}')
-    assert web.get("/api/state").json()["verdicts"] == {"ts": 1, "rows": [{"fair": None}]}
+    assert web.get("/api/state").json()["verdicts"]["rows"] == [{"fair": None}]
     f.write_text('{"ts": 1, "ro')
     assert web.get("/api/state").json()["verdicts"] is None

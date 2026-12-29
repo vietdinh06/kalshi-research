@@ -13,6 +13,7 @@ app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 CHECK_GAP, CHECK_TIMEOUT, QUEUE = 1.0, 15.0, 3.0  # seconds between Kalshi lookups, the longest one may take, and the longest wait for a turn
 FORECASTS = DATA / "live" / "crypto_forecasts.jsonl"
 DOWN = "Kalshi could not be reached, so there is nothing to show. Try again in a minute."
+VERDICT_S = 120  # seconds a verdict counts as current
 MAX_BODY = 8192  # bytes in a watchlist change
 busy, last_check, watch_lock = threading.Lock(), -math.inf, threading.Lock()
 seen, seen_lock = {}, threading.Lock()  # recent game-winner chances
@@ -173,6 +174,25 @@ def moves(d, now):
     return d
 
 
+def expire(d, now):
+    """Old verdicts must not read as current. Good and unproven become unknown; `recent` is history and stays as it was."""
+    if not isinstance(d, dict):
+        return None
+    ts = d.get("ts")
+    if isinstance(ts, (int, float)) and -5 <= now - ts <= VERDICT_S:
+        return d | {"stale": False}
+    n = dict(d.get("counts") or {})
+    n["unknown"] = sum(n.get(k) or 0 for k in ("good", "unproven", "unknown"))
+    return d | dict(stale=True, headline="The verdicts are out of date, so there is no current call on any trade.",
+                    counts=n | dict(good=0, unproven=0), rows=[void(r) for r in d.get("rows") or []])
+
+
+def void(r):
+    if r.get("verdict") not in ("good", "unproven"):
+        return r
+    return r | dict(verdict="unknown", max_stake=0, reason="This verdict is out of date.")
+
+
 def nfl():
     """Ranked NFL picks. A problem there must not take the rest of the page down."""
     try:
@@ -254,7 +274,11 @@ async def edit_watchlist(request: Request):
 def state():
     log = read_log()
     names = ("phases", "ingest", "results", "sports", "crypto", "crypto_live", "recorder", "opportunities", "paper", "audit", "verdicts", "news", "sim")
-    return {"log": log[::-1], "nfl": nfl(), "crypto_points": crypto_points(time.time())} | {n: read(n) for n in names}
+    out = {"log": log[::-1], "nfl": nfl(), "crypto_points": crypto_points(time.time())} | {n: read(n) for n in names}
+    v = out["verdicts"] = expire(out["verdicts"], time.time())
+    if out["nfl"] and (not v or v["stale"]):
+        out["nfl"]["picks"] = [void(p) for p in out["nfl"]["picks"]]
+    return out
 
 
 @app.get("/")

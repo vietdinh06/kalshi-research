@@ -27,7 +27,7 @@ The main agent plans, hands out work, checks results, commits, pushes and talks 
 ## Verdict contract (between trade-verdict and dashboard)
 `verdict.check(ticker, side, price=None) -> row`. `side` is `yes` or `no`; `price` is dollars paid per contract for that side, default the live offer. Raises `ValueError` with a plain message on bad input or unknown ticker.
 
-Row: `ticker, title, group ("NFL", "Crypto", ...), side, price, fair, fee, ev` (dollars per contract after fee)`, ev_pct` (ev / (price + fee))`, verdict, reason` (one plain sentence)`, evidence` (how this market type did in testing, one sentence)`, max_stake` (dollars from `risk.size`, 0 unless good)`, ts` (quote time)`, closes`. Numbers may be null when unknown.
+Row: `qty` (contracts these numbers are for; 1 for a manual check)`, ticker, title, group ("NFL", "Crypto", ...), side, price, fair, fee` (per contract at that quantity)`, ev` (dollars per contract after fee)`, ev_pct` (ev / (price + fee))`, verdict, reason` (one plain sentence)`, evidence` (how this market type did in testing, one sentence)`, max_stake` (dollars from `risk.size`, 0 unless good)`, ts` (quote time)`, closes`. Numbers may be null when unknown.
 
 Verdicts:
 - `good`: this market type passed its held-out test, the edge after fees beats that test's threshold, the quote is fresh and the risk limits allow it.
