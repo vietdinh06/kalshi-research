@@ -6,6 +6,7 @@ import json, os, signal, sys, threading, time
 import httpx, numpy as np, pandas as pd
 from scipy.stats import norm
 from sklearn.linear_model import LinearRegression, LogisticRegression
+from . import pid
 from .config import DATA, ROOT, STATE
 from .crypto import COINS, END, HAR, KINDS, MINUTES, STAKE, VAL, design, features, panel, spot
 from .fees import fee
@@ -129,11 +130,8 @@ def scoreboard(rows):
 
 
 def run():
-    try:
-        os.kill(int(PID.read_text()), 0)
+    if not pid.claim(PID, "crypto_live"):
         sys.exit("Already running.")
-    except (FileNotFoundError, ValueError, ProcessLookupError):
-        PID.write_text(str(os.getpid()))
     for s in (signal.SIGTERM, signal.SIGINT):
         signal.signal(s, lambda *_: stop.set())
     LOG.parent.mkdir(parents=True, exist_ok=True)
@@ -195,12 +193,15 @@ def run():
         tmp.write_text(json.dumps(dict(ts=time.time(), now=view, score=scoreboard(rows), errors=errs, since=rows[0]["ts"] if rows else None)))
         tmp.replace(VIEW)
         stop.wait(max(1, 10 - (time.time() - t0)))
-    PID.unlink(missing_ok=True)
+    pid.release(PID)
 
 
 if __name__ == "__main__":
     a = sys.argv[1]
     if a == "stop":
-        os.kill(int(PID.read_text()), signal.SIGTERM)
+        print("stopping" if pid.stop(PID, "crypto_live") else "not running")
     else:
-        {"freeze": freeze, "run": run}[a]()
+        try:
+            {"freeze": freeze, "run": run}[a]()
+        finally:
+            pid.release(PID)  # only removes our own

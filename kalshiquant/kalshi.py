@@ -1,7 +1,10 @@
 """Read-only client for Kalshi public market data. GET only, no credentials."""
-import threading, time
+import re, threading, time
 import httpx
 from .config import API
+
+
+PUBLIC = re.compile(r"/(markets|events|series|historical|exchange|milestones|structured_targets|multivariate_event_collections)(/[A-Za-z0-9_.-]+)*")
 
 
 class Limiter:
@@ -36,6 +39,8 @@ class Kalshi:
         self.lim = Limiter(rate)
 
     def get(self, path, **params):
+        if not PUBLIC.fullmatch(path) or ".." in path:
+            raise ValueError(f"Not a public market-data path: {path!r}")
         err = None
         for k in range(20):
             self.lim.wait()

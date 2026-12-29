@@ -10,3 +10,12 @@ viet.txt
 data/
 __pycache__/
 .pytest_cache/
+# other secret file types
+*.p8
+*.p12
+*.pfx
+*.jks
+*.kdbx
+id_rsa*
+id_ed25519*
+*credentials*.json

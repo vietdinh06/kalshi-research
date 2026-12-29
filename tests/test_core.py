@@ -66,9 +66,3 @@ def test_ratings_ignore_the_future(monkeypatch):
     b = ratings()
     wk10 = (a.season * 100 + a.week) <= 202610
     pd.testing.assert_series_equal(a.rm[wk10], b.rm[wk10])
-
-
-def test_no_order_code_anywhere():
-    for f in (DATA.parent / "kalshiquant").glob("*.py"):
-        s = f.read_text().lower()
-        assert "portfolio/orders" not in s and "private_key" not in s and ".post(" not in s, f

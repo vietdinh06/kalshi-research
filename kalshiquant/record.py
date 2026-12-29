@@ -7,6 +7,7 @@ Sports: best bid and ask with sizes every 2 minutes for games starting within 6 
 import json, os, shutil, signal, sys, threading, time, traceback
 from concurrent.futures import ThreadPoolExecutor
 import httpx, pandas as pd
+from . import pid
 from .config import DATA, STATE
 from .kalshi import Kalshi
 
@@ -133,19 +134,9 @@ def sports(api):
         stop.wait(max(1, 120 - (time.time() - t)))
 
 
-def running():
-    try:
-        pid = int(PID.read_text())
-        os.kill(pid, 0)
-        return pid
-    except (FileNotFoundError, ValueError, ProcessLookupError):
-        return None
-
-
 def main():
-    if running():
+    if not pid.claim(PID, "record"):
         sys.exit("A recorder is already running.")
-    PID.write_text(str(os.getpid()))
     for s in (signal.SIGTERM, signal.SIGINT):
         signal.signal(s, lambda *_: stop.set())
     # separate pacing, so a slow sports sweep never delays the crypto books
@@ -165,15 +156,15 @@ def main():
     [t.join(40) for t in ts]
     flush()
     status(why)
-    PID.unlink(missing_ok=True)
+    pid.release(PID)
 
 
 START = time.time()
 if __name__ == "__main__":
     if sys.argv[1:] == ["stop"]:
-        p = running()
-        if p:
-            os.kill(p, signal.SIGTERM)
-        print("stopping" if p else "not running")
+        print("stopping" if pid.stop(PID, "record") else "not running")
     else:
-        main()
+        try:
+            main()
+        finally:
+            pid.release(PID)  # only removes our own

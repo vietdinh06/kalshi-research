@@ -1,5 +1,5 @@
 """Markdown summary for the scheduled GitHub Action: backtest status and the next NFL games on Kalshi."""
-import json, time
+import json, re, time
 from .config import ROOT
 from .ingest import kickoffs
 from .kalshi import Kalshi
@@ -20,7 +20,7 @@ def main():
     for m in Kalshi(3).pages("/markets", "markets", limit=1000, series_ticker="KXNFLGAME", status="open"):
         gid, kt = k.get(m["event_ticker"].split("-")[1], (None, None))
         if gid and now < kt < now + 8 * 86400:
-            rows.append((kt, gid[8:].replace("_", " at "), m["yes_sub_title"], float(m["yes_bid_dollars"]), float(m["yes_ask_dollars"]), float(m["volume_fp"])))
+            rows.append((kt, gid[8:].replace("_", " at "), re.sub(r"[^\w .,'&-]", "", m["yes_sub_title"])[:80], float(m["yes_bid_dollars"]), float(m["yes_ask_dollars"]), float(m["volume_fp"])))
     print("## NFL games in the next 8 days\n\n| Game | Team | Bid | Ask | Contracts traded |\n|---|---|--:|--:|--:|")
     for _, g, t, b, a, v in sorted(rows):
         print(f"| {g} | {t} | {b:.2f} | {a:.2f} | {v:,.0f} |")
