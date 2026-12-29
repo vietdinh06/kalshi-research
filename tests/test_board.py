@@ -5,6 +5,7 @@ import kalshiquant.verdict as V
 from kalshiquant.fees import fee
 
 G = "27JAN03BUFMIA"
+FEES = dict(mult=1.0, maker=False)
 BUF, MIA = f"KXNFLGAME-{G}-BUF", f"KXNFLGAME-{G}-MIA"
 
 
@@ -14,12 +15,15 @@ def opp(t, sub, bid, ask, model=.8, kick=9000, series="Game winner", at="BUF at 
 
 @pytest.fixture
 def put(tmp_path, monkeypatch):
-    for k, v in dict(REPORTS=tmp_path, OPPS=tmp_path / "o.json", OUT=tmp_path / "v.json", _cache={}).items():
+    for k, v in dict(REPORTS=tmp_path, OPPS=tmp_path / "o.json", OUT=tmp_path / "v.json", QUOTES=tmp_path / "q.json", LOG=tmp_path / "l.jsonl", _cache={}).items():
         monkeypatch.setattr(V, k, v)
     monkeypatch.setattr(B, "_history", {})
 
-    def go(*rows, age=0, verdicts=()):
+    def go(*rows, age=0, verdicts=(), quotes=None, fees=FEES):
+        """By default the loop has just re-quoted every contract at its scan price."""
         V._cache.clear()
+        q = {x["ticker"]: dict(bid=x["bid"], ask=x["ask"], bid_n=9, ask_n=9, ts=time.time() - age, closes=None, open=True) for x in rows} if quotes is None else quotes
+        V.QUOTES.write_text(json.dumps(dict(ts=time.time() - age, fees={x["ticker"].split("-")[0]: fees for x in rows}, quotes=q)))
         V.OPPS.write_text(json.dumps(dict(ts=time.time() - age, rows=rows)))
         V.OUT.write_text(json.dumps(dict(rows=verdicts)))
         return B.nfl()
@@ -30,9 +34,9 @@ def test_likely_winner_still_needs_more_than_its_chance(put):
     r = put(opp(BUF, "Buffalo", .91, .92), opp(MIA, "Miami", .08, .09, model=.2))
     a, b = r["picks"]
     assert (a["plain"], a["rank"], a["side"]) == ("Buffalo beats Miami", 1, "yes") and b["plain"] == "Miami beats Buffalo"
-    assert a["chance"] == pytest.approx(.915) and a["fee"] == pytest.approx(fee(.92, 100) / 100)
-    assert a["breakeven"] == pytest.approx(.9252) and a["ev"] == pytest.approx(a["chance"] - a["breakeven"]) and a["ev"] < 0
-    assert a["win"] == pytest.approx(1 - .9252) and a["lose"] == a["breakeven"] and a["verdict"] == "bad" and a["model"] == .8
+    assert a["chance"] == pytest.approx(.915) and a["fee"] == pytest.approx(fee(.92, 1)) and a["qty"] == 1
+    assert a["breakeven"] == pytest.approx(.93) and a["ev"] == pytest.approx(a["chance"] - a["breakeven"]) and a["ev"] < 0
+    assert a["win"] == pytest.approx(.07) and a["lose"] == a["breakeven"] and a["verdict"] == "bad" and a["model"] == .8
     g, = r["games"]
     assert [t["name"] for t in g["teams"]] == ["Buffalo", "Miami"] and g["title"] == "Buffalo at Miami" and (g["away"], g["home"]) == ("BUF", "MIA")
     assert g["teams"][0]["ticker"] == BUF and g["teams"][0]["price"] == .92
@@ -45,7 +49,7 @@ def test_no_side_numbers_match_verdict_and_words_are_the_exact_opposite(put):
     assert no["side"] == "no" and no["plain"] == "Miami does not win by more than 10.5" and yes["plain"] == "Miami wins by more than 10.5"
     assert no["price"] == pytest.approx(.80) and no["chance"] == pytest.approx(.78) and no["model"] == pytest.approx(.7)
     now = time.time()
-    j = V.judge(t, "x", "NFL", "no", dict(bid=.20, ask=.24, bid_n=0, ask_n=0, ts=now), now=now, m=dict(p=None))
+    j = V.judge(t, "x", "NFL", "no", dict(bid=.20, ask=.24, bid_n=0, ask_n=0, ts=now), now=now, m=dict(p=None), fees=FEES)
     assert all(no[a] == j[b] for a, b in (("chance", "fair"), ("price", "price"), ("fee", "fee"), ("ev", "ev"), ("verdict", "verdict")))
     assert yes["chance"] + no["chance"] == pytest.approx(1)
 
@@ -91,17 +95,26 @@ def test_started_games_and_old_prices_are_not_ranked(put):
     assert {p["status"] for p in r["picks"]} == {"old price"} and all(p["rank"] is None for p in r["picks"]) and r["games"][0]["status"] == "old price"
 
 
-@pytest.mark.parametrize("side", ["yes", "no"])
-def test_a_newer_verdict_quote_replaces_the_scan(put, side):
-    now = time.time()
-    v = V.judge(BUF, "x", "NFL", side, dict(bid=.60, ask=.63, bid_n=0, ask_n=0, ts=now), now=now, m=dict(p=None))
-    a, b = put(opp(BUF, "Buffalo", .91, .92), age=4000, verdicts=[v])["picks"]
-    assert a["status"] == "current" and a["price"] == pytest.approx(.63) and b["price"] == pytest.approx(.40) and a["chance"] == pytest.approx(.615)
+def test_the_loops_quotes_replace_the_scan_prices(put):
+    q = {BUF: dict(bid=.60, ask=.63, bid_n=9, ask_n=9, ts=time.time() - 60, closes=None, open=True)}
+    a, b = put(opp(BUF, "Buffalo", .91, .92), quotes=q)["picks"]
+    assert a["status"] == "current" and a["price"] == .63 and b["price"] == pytest.approx(.40) and a["chance"] == pytest.approx(.615) and a["ts"] == q[BUF]["ts"]
+
+
+def test_a_scan_price_alone_is_never_current(put):
+    r = put(opp(BUF, "Buffalo", .91, .92), quotes={})
+    assert {p["status"] for p in r["picks"]} == {"old price"} and all(p["rank"] is None and p["ts"] < time.time() - 800 for p in r["picks"])
+
+
+def test_unconfirmed_fee_leaves_the_costs_blank(put):
+    a = put(opp(BUF, "Buffalo", .91, .92), fees=None)["picks"][0]
+    assert a["chance"] == pytest.approx(.915) and a["price"] == .92 and a["verdict"] == "unknown"
+    assert all(a[k] is None for k in ("fee", "breakeven", "ev", "win", "lose"))
 
 
 def test_no_files_gives_an_empty_board(put):
     put()
-    V.OPPS.unlink(); V.OUT.write_text("{broken"); V._cache.clear()
+    V.OPPS.unlink(); V.QUOTES.unlink(); V.OUT.write_text("{broken"); V._cache.clear()
     assert B.nfl() == dict(ts=None, picks=[], games=[])
 
 

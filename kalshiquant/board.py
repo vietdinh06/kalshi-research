@@ -12,7 +12,7 @@ from . import verdict as V
 from .names import TEAM
 
 LOW, HIGH, SAFER = .03, .97, .75
-OLD = V.FORECAST_S          # the scan runs every 30 minutes; after 45 a price is called old and is not ranked
+OLD = 300                   # the verdict loop saves new quotes about every 90 seconds; after 5 minutes a price is called old and is not ranked
 PERIOD = {1: 1, 7: 60, 30: 60}  # days shown -> minutes per candle
 KEEP_S, KEEP_N = 60, 100
 FULL = {"LAC": "Los Angeles Chargers", "LA": "Los Angeles Rams", "NYG": "New York Giants", "NYJ": "New York Jets"}
@@ -50,37 +50,38 @@ def describe(series, sub, side, away, home):
 
 
 def contracts(now):
-    """Each scanned contract with its newest saved quote and both sides' numbers, worked out by verdict.judge."""
-    o, seen = V.load(V.OPPS), {}
+    """Each scanned contract with the newest quote the verdict loop saved, and both sides' numbers, worked out by verdict.judge."""
+    saved, top = V.load(V.QUOTES), {}
+    quotes, fees = (saved.get(k) if isinstance(saved.get(k), dict) else {} for k in ("quotes", "fees"))
     for r in V.load(V.OUT).get("rows", []):
-        if r["group"] == "NFL" and r["fair"] is not None:
-            seen[r["ticker"]] = r
+        if r["verdict"] == "good" and now - r["ts"] <= V.FRESH:
+            top[r["ticker"], r["side"]] = r
     out = []
-    for x in o.get("rows", []):
-        g = GAME.fullmatch(x["title"])
-        if not g or x["ticker"].count("-") < 2:
+    for x in V.opp_rows():
+        g, t = GAME.fullmatch(str(x.get("title"))), x["ticker"]
+        if not g or t.count("-") < 2:
             continue
-        t = x["ticker"]
         series, code = t.split("-")[:2]
-        passed = V.evidence(series)[0]
-        q, r = dict(bid=x["bid"], ask=x["ask"], bid_n=0, ask_n=0, ts=o["ts"]), seen.get(t)
-        if r and r["ts"] > q["ts"] and not passed:  # its fair value is the midpoint, which gives back both quotes
-            mid = r["fair"] if r["side"] == "yes" else 1 - r["fair"]
-            ask = r["price"] if r["side"] == "yes" else 2 * mid - (1 - r["price"])
-            q |= dict(bid=round(2 * mid - ask, 6), ask=round(ask, 6), ts=r["ts"])
-        status = "started" if now >= x["kick_ts"] else "current" if -5 <= now - q["ts"] <= OLD else "old price"
-        m = dict(p=x["fair"], side=None, mid=(x["bid"] + x["ask"]) / 2, spread=.10, why=None)
+        q = quotes.get(t)
+        fresh = isinstance(q, dict) and V.num(q.get("ts"))
+        if not fresh:  # the scan stamps its end, so its prices can be this much older than it says
+            q = dict(bid=x["bid"], ask=x["ask"], bid_n=0, ask_n=0, ts=V.opps_ts() - V.SCAN_MAX)
+        age = now - q["ts"]
+        status = "started" if now >= x["kick_ts"] else "current" if fresh and -5 <= age <= OLD else "old price"
         sides = {}
         for s in ("yes", "no"):
-            j = V.judge(t, x["title"], "NFL", s, q, now=q["ts"], m=m)
+            j = V.judge(t, x["title"], "NFL", s, q, now=q["ts"], m=V.nfl_model(x, now), fees=fees.get(series))
             if j["fair"] is None:
                 break
-            if passed and r and r["side"] == s and now - r["ts"] <= V.FRESH:
-                j = r
-            sides[s] = dict(chance=j["fair"], price=j["price"], fee=j["fee"], breakeven=round(j["price"] + j["fee"], 6), ev=j["ev"],
-                            win=round(1 - j["price"] - j["fee"], 6), lose=round(j["price"] + j["fee"], 6),
-                            model=round(x["model"] if s == "yes" else 1 - x["model"], 6), verdict=j["verdict"] if status == "current" else "unknown",
-                            title=x["title"], plain=describe(series, g[1], s, g[2], g[3]), series=x["series"], side=s, ticker=t, game_id=code,
+            verdict = j["verdict"] if status == "current" and age <= V.FRESH else "unknown"
+            if status == "current" and (t, s) in top:
+                j = top[t, s]
+                verdict = "good"
+            cost = None if j["fee"] is None else round(j["price"] + j["fee"], 6)
+            own = x.get("model") if V.num(x.get("model")) else None
+            sides[s] = dict(chance=j["fair"], price=j["price"], qty=j["qty"], fee=j["fee"], breakeven=cost, ev=j["ev"], win=None if cost is None else round(1 - cost, 6), lose=cost,
+                            model=own if own is None or s == "yes" else round(1 - own, 6), verdict=verdict,
+                            title=x["title"], plain=describe(series, g[1], s, g[2], g[3]), series=x.get("series"), side=s, ticker=t, game_id=code,
                             kick_ts=x["kick_ts"], ts=j["ts"], status=status)
         if len(sides) == 2:
             out.append(dict(t=t, series=series, code=code, sub=g[1], away=g[2], home=g[3], kick=x["kick_ts"], status=status, ts=q["ts"],
@@ -115,7 +116,7 @@ def nfl():
     """Ranked picks and the games they belong to. Started games and old prices come last, with rank null."""
     now = time.time()
     cs = contracts(now)
-    picks = sorted(thin(cs), key=lambda p: (p["status"] != "current", -p["chance"], p["breakeven"], p["ticker"], p["side"]))
+    picks = sorted(thin(cs), key=lambda p: (p["status"] != "current", -p["chance"], p["breakeven"] or 9, p["ticker"], p["side"]))
     n = 0
     for p in picks:
         n += p["status"] == "current"
@@ -134,7 +135,7 @@ def nfl():
     empty = lambda t: dict(name=CITY.get(t, t), abbr=t, ticker=None, side=None, chance=None, price=None, breakeven=None, model=None)
     for g in games.values():
         g["teams"] = sorted((g["teams"].get(t) or empty(t) for t in (g["home"], g["away"])), key=lambda t: -(t["chance"] or 0))
-    return dict(ts=V.load(V.OPPS).get("ts"), picks=picks, games=sorted(games.values(), key=lambda g: (g["kick_ts"], g["game_id"])))
+    return dict(ts=V.load(V.QUOTES).get("ts") or V.opps_ts() or None, picks=picks, games=sorted(games.values(), key=lambda g: (g["kick_ts"], g["game_id"])))
 
 
 def title_of(ticker):

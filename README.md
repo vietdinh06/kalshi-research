@@ -34,12 +34,12 @@ Runs at http://127.0.0.1:8765 and is reachable only from the same computer.
 
 What the verdicts mean:
 
-- **Good:** the market type passed its test and this price still leaves an edge after fees. A good trade can still lose.
+- **Good:** the market type passed its test, an independent check approved it, and this price still leaves an edge after fees. A good trade can still lose.
 - **Unproven:** a formula likes it, but that formula has not beaten Kalshi. Not a reason to bet.
 - **Bad:** expected to lose money after fees.
 - **Unknown:** the price is old or data is missing.
 
-A likely winner is not automatically a good bet. A team with a 91.5% chance at 92¢ plus the fee has to win about 92.5% of the time to break even.
+A likely winner is not automatically a good bet. A team with a 91.5% chance at 92¢ has to win 93% of the time to break even on a single contract, because the fee is rounded up to 1¢. On a large order it is about 92.5%.
 
 ## Setup
 

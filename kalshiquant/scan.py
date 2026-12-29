@@ -85,6 +85,7 @@ def model_probs(q):
 
 
 def main():
+    from .verdict import standing  # a pass also needs the independent approval in reports/approved.json
     if "--no-refresh" not in sys.argv:
         refresh()
         build().to_parquet(DATA / "features.parquet")
@@ -128,7 +129,7 @@ def main():
                 ey, en = ev(p, r.ask), ev(1 - p, 1 - r.bid)
                 side, e = ("yes", ey) if ey >= en else ("no", en)
                 action = "No trade"
-                if c.get("passed") and e > c["thr"]:
+                if c.get("passed") and standing(s)["approved"] and e > c["thr"]:
                     if r.kick_ts - now > WINDOW_H * 3600:
                         action = "Watching until 3 hours before kickoff"
                     else:

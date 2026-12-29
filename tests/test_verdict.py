@@ -1,22 +1,28 @@
-import json, random, subprocess, time
+import hashlib, json, random, subprocess, time
 import pytest
 import kalshiquant.verdict as V
+from kalshiquant.fees import fee
 
 NFL, BTC, NEW = "KXNFLGAME-26DEC31BALCIN-BAL", "KXBTC15M-26DEC291315-15", "KXHIGHNY-26DEC30-B46.5"
-SERIES = {"KXNFLGAME": "quadratic_with_maker_fees", "KXBTC15M": "quadratic", "KXHIGHNY": "quadratic"}
+SERIES = {"KXNFLGAME": "quadratic_with_maker_fees", "KXBTC15M": "quadratic", "KXETH15M": "quadratic", "KXHIGHNY": "quadratic", "KXNFLSPREAD": "quadratic", "KXNFLTOTAL": "quadratic"}
+FEES = dict(mult=1.0, maker=True)
 RISK = dict(halt=None, positions=[], risk_today=0, open_risk=0, equity=5000, peak=5000)
+
+
+PASS = dict(thr=.02, passed=True, test_n=150, test_roi=.05, test_lo=.01, test_hi=.2)
 
 
 class World:
     """Every file and request the verdict code uses, kept in a temporary folder. It is also the fake Kalshi client."""
     def __init__(self):
-        self.markets, self.asked, self.sent, self.now = {}, [], [], time.time()
+        self.markets, self.asked, self.sent, self.now, self.series = {}, [], [], time.time(), {}
 
     def get(self, path, **_):
         self.asked.append(path)
         k = path.split("/")[-1]
         if path.startswith("/series/"):
-            return {"series": dict(fee_type=SERIES[k], fee_multiplier=1, category="Climate and Weather")} if k in SERIES else None
+            got = self.series.get(k, dict(fee_type=SERIES.get(k), fee_multiplier=1, category="Climate and Weather"))
+            return {"series": got} if got and k in SERIES else None
         return {"market": self.markets[k]} if k in self.markets else None
 
     def pages(self, path, key, series_ticker, **_):
@@ -26,6 +32,21 @@ class World:
     def put(self, path, o):
         path.write_text(json.dumps(o))
 
+    def approve(self, file, *types):
+        old = json.loads((V.REPORTS / "approved.json").read_text())["approved"] if (V.REPORTS / "approved.json").exists() else []
+        sha = hashlib.sha256((V.REPORTS / file).read_bytes()).hexdigest()
+        self.put(V.REPORTS / "approved.json", dict(approved=old + [dict(report=f"reports/{file}", sha256=sha, type=t, by="auditor", ts=self.now) for t in types]))
+
+    def many(self, tickers, fair=.7, bid=.49, ask=.5):
+        """Passed, approved contracts at one price."""
+        kinds = sorted({t.split("-")[0] for t in tickers})
+        self.put(V.REPORTS / "results.json", dict(final=True, chosen={k: PASS for k in kinds}))
+        self.approve("results.json", *kinds)
+        fair = fair if isinstance(fair, list) else [fair] * len(tickers)
+        self.put(V.OPPS, dict(ts=self.now, rows=[dict(ticker=t, title="T " + t, bid=bid, ask=ask, fair=f, kick_ts=self.now + 3600) for t, f in zip(tickers, fair)]))
+        for t in tickers:
+            self.market(t, bid, ask)
+
     def market(self, t, bid, ask, title="Baltimore wins", status="active", closes=5 * 3600):
         self.markets[t] = dict(ticker=t, title=title, yes_sub_title="", status=status, yes_bid_dollars=str(bid), yes_ask_dollars=str(ask), yes_bid_size_fp="100000",
                                yes_ask_size_fp="100000", close_time=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(self.now + closes)))
@@ -33,11 +54,13 @@ class World:
     def nfl(self, passed, fair=.5, bid=.49, ask=.5, thr=.02, age=0, kick=3600, title="Baltimore (BAL at CIN)", lo=None):
         lo = (.01 if passed else -.4) if lo is None else lo
         self.put(V.REPORTS / "results.json", dict(final=True, chosen=dict(KXNFLGAME=dict(kind="model alone", thr=thr, passed=passed, test_n=150, test_roi=.05, test_lo=lo, test_hi=.2))))
+        self.approve("results.json", "KXNFLGAME")
         self.put(V.OPPS, dict(ts=self.now - age, rows=[dict(ticker=NFL, title=title, bid=bid, ask=ask, fair=fair, kick_ts=self.now + kick)]))
         self.market(NFL, bid, ask)
 
     def btc(self, passed=False, p=.65, bid=.55, ask=.56, age=5, settle=None):
-        self.put(V.REPORTS / "crypto.json", dict(final=True, chosen=dict(BTC=dict(thr=.04, passed=passed, test_trades=174, test_roi=.11, test_lo=.01 if passed else -.12, test_hi=.45))))
+        self.put(V.REPORTS / "crypto.json", dict(final=True, chosen=dict(BTC=dict(thr=.04, passed=passed, test_trades=174, late_roi=.03, test_roi=.11, test_lo=.01 if passed else -.12, test_hi=.45))))
+        self.approve("crypto.json", "KXBTC15M")
         ts = self.now - age
         x = dict(coin="BTC", ticker=BTC, k=5, ts=ts, close=self.now + 300, strike=48005.75, bid=bid, ask=ask, bid_n=500, ask_n=500, p={"price + formula + momentum": p})
         V.FORECASTS.write_text(json.dumps(x) + "\n" + (json.dumps(dict(settle=BTC, y=settle)) + "\n" if settle is not None else ""))
@@ -52,9 +75,10 @@ def out():
 @pytest.fixture
 def w(tmp_path, monkeypatch):
     for k, v in dict(REPORTS=tmp_path, OPPS=tmp_path / "opps.json", PAPER=tmp_path / "paper.json", VIEW=tmp_path / "view.json", FORECASTS=tmp_path / "f.jsonl",
-                     OUT=tmp_path / "verdicts.json", LOG=tmp_path / "v.jsonl", PID=tmp_path / "v.pid", _cache={}, _series={}).items():
-        monkeypatch.setattr(V, k, v)
+                     OUT=tmp_path / "verdicts.json", LOG=tmp_path / "v.jsonl", PID=tmp_path / "v.pid", QUOTES=tmp_path / "q.json", _cache={}, _series={}).items():
+        monkeypatch.setattr(V, k, v, raising=False)
     x = World()
+    x.put(V.REPORTS / "sports.json", dict(rows=[]))
     x.put(V.PAPER, RISK)
     monkeypatch.setattr(V, "client", lambda: x)
     monkeypatch.setattr(V.subprocess, "run", lambda a, **k: x.sent.append(a) or subprocess.CompletedProcess(a, 0, "", ""))
@@ -65,7 +89,7 @@ def test_failed_type_is_never_good_even_with_a_huge_edge(w):
     w.nfl(False, fair=.95)
     r = V.check(NFL, "yes")
     assert r["verdict"] == "bad" and r["fair"] == .495 and r["max_stake"] == 0
-    assert V.check(NFL, "yes", .02)["verdict"] == "unproven"
+    assert V.check(NFL, "yes", .02)["verdict"] == "unknown"
     V.Board().tick()
     assert not w.sent and out()["counts"]["good"] == 0
 
@@ -74,8 +98,10 @@ def test_passed_type_with_edge_is_good(w):
     w.nfl(True, fair=.60)
     r = V.check(NFL, "yes")
     assert r["verdict"] == "good" and 0 < r["max_stake"] <= 25 and r["group"] == "NFL"
-    assert r["ev"] == pytest.approx(.6 - .5 - .0175) and r["ev_pct"] == pytest.approx(r["ev"] / .5175, abs=1e-5)
-    assert set(r) == set("ticker title group side price fair fee ev ev_pct verdict reason evidence max_stake ts closes".split())
+    f = fee(.5, r["qty"]) / r["qty"]
+    assert r["qty"] > 1 and r["qty"] * .5 + fee(.5, r["qty"]) <= r["max_stake"] and "if our estimate is right" in r["reason"] and "simulated" in r["evidence"]
+    assert r["ev"] == pytest.approx(.6 - .5 - f, abs=1e-6) and r["ev_pct"] == pytest.approx(r["ev"] / (.5 + f), abs=1e-5)
+    assert set(r) == set("qty ticker title group side price fair fee ev ev_pct verdict reason evidence max_stake ts closes".split())
     assert V.check(NFL, "no")["verdict"] == "bad"
 
 
@@ -102,7 +128,7 @@ def test_not_good_when_price_moved_risk_blocks_or_reports_are_broken(w):
 def test_stale_quote_closed_market_and_one_sided_price_are_unknown(w):
     w.nfl(True, fair=.60)
     q = dict(bid=.49, ask=.5, bid_n=9e4, ask_n=9e4, closes=w.now + 999, open=True)
-    go = lambda ts, live: V.judge(NFL, "t", "NFL", "yes", q | dict(ts=ts), live=live)["verdict"]
+    go = lambda ts, live: V.judge(NFL, "t", "NFL", "yes", q | dict(ts=ts), live=live, fees=FEES)["verdict"]
     assert [go(w.now - 1800, True), go(w.now, True), go(w.now, False)] == ["unknown", "good", "unknown"]
     w.market(NFL, .49, .5, status="finalized")
     assert V.check(NFL, "yes")["verdict"] == "unknown"
@@ -129,20 +155,20 @@ def test_untested_market_uses_the_midpoint(w):
     w.market(NEW, .40, .44)
     r = V.check(NEW, "yes")
     assert r["verdict"] == "bad" and r["fair"] == pytest.approx(.42) and "never been tested" in r["evidence"] and r["group"] == "Climate and Weather"
-    r = V.check(NEW, "yes", "0.38")
-    assert r["verdict"] == "unproven" and "waits" in r["reason"]
+    r = V.check(NEW, "yes", "0.40")
+    assert r["verdict"] == "unproven" and "waits" in r["reason"] and r["ev"] is None and r["qty"] == 1
     assert V.check(NEW, "yes", .43)["verdict"] == "bad"
 
 
 def test_price_below_the_offer_shows_no_gain(w):
     w.market(NEW, .98, .99)
-    r = V.check(NEW, "yes", .55)
-    assert r["verdict"] == "unproven" and r["ev"] is None and r["ev_pct"] is None and r["fair"] == pytest.approx(.985)
+    r = V.check(NEW, "yes", .55)  # below the best bid: only a fall could fill it, and then the estimate is void
+    assert r["verdict"] == "unknown" and r["ev"] is None and r["ev_pct"] is None and r["fair"] == pytest.approx(.985)
     assert "99¢" in r["reason"] and "only fill if the market moved that far" in r["reason"]
     assert V.check(NEW, "no", .01)["ev"] is None and V.check(NEW, "yes", .99)["ev"] < 0
     w.nfl(True, fair=.60)  # even a passed type was only tested buying at the offer
     r = V.check(NFL, "yes", .30)
-    assert r["verdict"] == "unproven" and r["ev"] is None and r["max_stake"] == 0
+    assert r["verdict"] == "unknown" and r["ev"] is None and r["max_stake"] == 0
 
 
 @pytest.mark.parametrize("t", ["/markets/../portfolio/x", "../portfolio/x", "KXA-1/../../portfolio", "..", "KXA-..", "KXA-1..2", "KXA-%2E%2E", "KXA-1?x=1", "KXA-1#a", "KXA-1\nX",
@@ -175,14 +201,14 @@ def test_crypto_rule_is_unproven_then_recorded_once_and_settled(w):
     w.btc()
     b = V.Board()
     b.tick(); b.tick()
-    r, e = out(), .65 - .56 - .07 * .56 * .44
+    r, e = out(), .65 - .56 - fee(.56, 1)
     assert r["counts"]["unproven"] == 1 and r["rows"][0]["side"] == "yes" and r["rows"][0]["ev"] == pytest.approx(e)
     assert len(r["recent"]) == 1 and r["recent"][0]["outcome"] is None and not w.sent
     assert V.check(BTC, "yes")["verdict"] == "unproven" and V.check(BTC, "no")["verdict"] == "bad"
     w.btc(settle=1.0)
     V.Board().tick()  # a restart keeps the record
     x = out()["recent"]
-    assert len(x) == 1 and x[0]["outcome"] == 1 and x[0]["net"] == pytest.approx(1 - .56 - .07 * .56 * .44)
+    assert len(x) == 1 and x[0]["outcome"] == 1 and x[0]["net"] == pytest.approx(1 - .56 - fee(.56, 1))
 
 
 def test_passed_crypto_is_good_and_alerts_once(w):
@@ -205,7 +231,7 @@ def test_crypto_matches_the_frozen_scoreboard(monkeypatch):
     g, rows = random.Random(3), []
     for i in range(400):
         b = g.randint(1, 95) / 100
-        rows.append(dict(coin="BTC", ticker=f"T-{i // 4}", ts=i, bid=b, ask=b + .01, bid_n=g.choice([0, .5, 900]), ask_n=900, y=1,
+        rows.append(dict(coin="BTC", ticker=f"T-{i // 4}", ts=i, close=i, strike=1.0, bid=b, ask=b + .01, bid_n=g.choice([0, .5, 900]), ask_n=900, y=1,
                          p={k: min(.99, max(.01, b + g.uniform(-.15, .15))) for k in ("formula alone", "price + formula + momentum")}))
     monkeypatch.setattr(V, "lines", lambda p: rows)
     assert sum(f["bet"] for f in V.fires().values()) == scoreboard(rows)["BTC"]["bets"] > 20
@@ -221,8 +247,12 @@ def test_one_alert_per_trade_after_a_live_requote(w):
 
 
 def test_alerts_are_capped_each_hour(w):
+    ts = [f"KXNFLGAME-27JAN03G{i}-A" for i in range(9)]
+    w.many(ts)
+    w.put(V.PAPER, RISK)
+    rows = [V.check(t, "yes") for t in ts]
+    assert {r["verdict"] for r in rows} == {"good"}
     b = V.Board()
-    rows = [dict(ticker=f"KXA-{i}", side="yes", verdict="good", price=.5, max_stake=10, title="t") for i in range(9)]
     b.alert(rows, 1e6)
     assert len(w.sent) == V.PER_HOUR
     b.alert(rows, 1e6 + 3601)
@@ -258,3 +288,252 @@ def test_scans_never_overlap(w, monkeypatch):
     b.scan_ts -= V.SCAN_MAX + 1
     b.scans()  # times out and is stopped; the next one waits its turn
     assert b.scan is None and len(made) == 1
+
+
+# ---------- found by the auditor ----------
+@pytest.mark.parametrize("passed", [False, True])
+@pytest.mark.parametrize("ask", [.30, .54, .58])
+def test_crypto_signal_is_void_once_the_price_has_moved(w, passed, ask):
+    w.btc(passed=passed)
+    w.market(BTC, round(ask - .01, 2), ask, closes=300)
+    r = V.check(BTC, "yes")
+    assert r["verdict"] in ("bad", "unknown") and "would bet" not in r["reason"] and "moved" in r["reason"]
+    V.Board().tick()
+    assert out()["counts"]["good"] == 0 and not w.sent
+
+
+def test_crypto_signal_expires_after_30_seconds_and_survives_one_cent(w):
+    w.btc(age=40)
+    assert V.check(BTC, "yes")["verdict"] == "bad"
+    w.btc(age=5)
+    w.market(BTC, .56, .57, closes=300)
+    assert V.check(BTC, "yes")["verdict"] == "unproven"
+
+
+def test_nfl_edge_must_exist_at_the_scan_price_too(w):
+    w.nfl(True, fair=.535, bid=.50, ask=.51)
+    w.market(NFL, .48, .49)
+    r = V.check(NFL, "yes")
+    assert r["verdict"] == "unproven" and "after the price moved" in r["reason"]
+
+
+def test_good_row_is_requoted_every_tick(w):
+    w.btc(passed=True, age=2)
+    b = V.Board()
+    b.tick()
+    assert out()["counts"]["good"] == 1
+    w.market(BTC, .80, .81, closes=300)
+    b.tick()
+    assert out()["counts"]["good"] == 0 and len(w.sent) == 1
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    class T:
+        off = 0
+
+        def __getattr__(self, k):
+            return getattr(time, k)
+
+        def time(self):
+            return time.time() + self.off
+    t = T()
+    monkeypatch.setattr(V, "time", t)
+    return t
+
+
+def test_good_row_is_dropped_when_its_quote_ages_before_writing(w, clock, monkeypatch):
+    a, b = "KXNFLGAME-27JAN03AAABBB-AAA", "KXNFLGAME-27JAN03CCCDDD-CCC"
+    w.many([a, b], fair=[.71, .70])
+    real = w.get
+
+    def slow(path, **k):
+        r = real(path, **k)
+        clock.off += 11 if path.endswith(b) else 0
+        return r
+    monkeypatch.setattr(w, "get", slow)
+    V.Board().tick()
+    assert out()["counts"]["good"] == 0 and not w.sent
+
+
+def test_alert_needs_the_trade_to_be_good_still(w, monkeypatch):
+    w.nfl(True, fair=.60)
+    real = V.save
+    monkeypatch.setattr(V, "save", lambda p, o: (real(p, o), w.market(NFL, .70, .71) if p == V.OUT else None))
+    V.Board().tick()  # the price jumps after the file is written
+    assert not w.sent
+
+
+def test_stakes_already_called_count_against_the_limits(w):
+    games = ["26DEC31BALCIN", "27JAN03BUFMIA", "27JAN03DETCHI"]
+    w.many([f"{k}-{g}-A" for g in games for k in ("KXNFLGAME", "KXNFLSPREAD", "KXNFLTOTAL")])
+    b = V.Board()
+    for _ in range(3):
+        b.tick()
+    V.Board().tick()
+    good = [r for r in out()["recent"] if r["verdict"] == "good"]
+    assert good and sum(r["max_stake"] for r in good) <= 100
+    for g in games:
+        assert sum(r["max_stake"] for r in good if g in r["ticker"]) <= 50
+
+
+def test_one_bet_per_game_persists_and_applies_to_check(w):
+    ts = ["KXNFLSPREAD-26DEC31BALCIN-BAL3", "KXNFLSPREAD-26DEC31BALCIN-BAL7"]
+    w.many(ts, fair=[.70, .60])
+    V.Board().tick()
+    w.many(ts, fair=[.60, .71])
+    V.Board().tick()  # the other line now looks better, after a restart
+    assert len(w.sent) == 1 and [r["ticker"] for r in out()["recent"] if r["verdict"] == "good"] == ts[:1]
+    assert [V.check(t, "yes")["verdict"] for t in ts] == ["good", "unproven"]
+
+
+def test_both_sides_of_a_contract_never_alert(w):
+    w.nfl(True, fair=.60)
+    V.Board().tick()
+    w.nfl(True, fair=.38)
+    assert V.check(NFL, "no")["verdict"] == "unproven"
+    V.Board().tick()
+    assert len(w.sent) == 1
+
+
+INF, NAN = float("inf"), float("nan")
+
+
+@pytest.mark.parametrize("bad", [dict(test_lo=INF), dict(test_lo=NAN), dict(test_lo=True), dict(test_lo="0.1"), dict(test_lo=0), dict(thr=NAN), dict(thr=-5), dict(thr=0), dict(thr=1), dict(thr=True),
+                                 dict(thr="0.02"), dict(thr=None), dict(test_n=99), dict(test_n=None), dict(test_n=NAN), dict(test_roi=NAN), dict(test_roi=-.5), dict(test_hi=-1), dict(test_hi=None),
+                                 dict(passed=1), dict(passed="true"), dict(min_bets=500)])
+def test_report_values_must_make_sense(w, bad):
+    w.nfl(True, fair=.60)
+    w.put(V.REPORTS / "results.json", dict(final=True, chosen=dict(KXNFLGAME=PASS | bad)))
+    w.approve("results.json", "KXNFLGAME")
+    r = V.check(NFL, "yes")
+    assert r["verdict"] == "bad" and "never been tested" not in r["evidence"]
+
+
+def test_a_pass_needs_an_independent_check_of_this_exact_report(w):
+    w.nfl(True, fair=.60)
+    f = V.REPORTS / "approved.json"
+    good = json.loads(f.read_text())["approved"][0]
+    assert V.check(NFL, "yes")["verdict"] == "good"
+    for x in (None, "{broken", "[]", json.dumps(dict(approved=good)), *(json.dumps(dict(approved=[good | c])) for c in (dict(sha256="0" * 64), dict(type="KXNFLSPREAD"), dict(report="crypto.json"), dict(by=""), dict(ts=None)))):
+        f.unlink(missing_ok=True) if x is None else f.write_text(x)
+        r = V.check(NFL, "yes")
+        assert r["verdict"] == "unproven" and "independent check" in r["reason"] and r["max_stake"] == 0
+    f.write_text(json.dumps(dict(approved=[good])))
+    assert V.check(NFL, "yes")["verdict"] == "good"
+    (V.REPORTS / "results.json").write_text((V.REPORTS / "results.json").read_text() + " ")  # any edit voids it
+    assert V.check(NFL, "yes")["verdict"] == "unproven"
+
+
+@pytest.mark.parametrize("info", [None, dict(fee_type="flat", fee_multiplier=1), dict(fee_type="quadratic", fee_multiplier=None), dict(fee_multiplier=1), dict(fee_type="quadratic", fee_multiplier=NAN)])
+def test_unconfirmed_fee_is_unknown_in_check_and_loop(w, info):
+    w.nfl(True, fair=.60)
+    w.series["KXNFLGAME"] = info
+    V.Board().tick()
+    for r in (V.check(NFL, "yes"), out()["rows"][0]):
+        assert r["verdict"] == "unknown" and r["fee"] is None and r["ev"] is None and "fee" in r["reason"]
+
+
+def test_the_loop_uses_the_real_fee_multiplier(w):
+    w.nfl(False)
+    w.series["KXNFLGAME"] = dict(fee_type="quadratic", fee_multiplier=2)
+    V.Board().tick()
+    assert out()["rows"][0]["fee"] == fee(.5, 1, 2) == V.check(NFL, "yes")["fee"] == .04
+
+
+def test_fee_is_for_the_number_bought(w):
+    w.nfl(True, fair=.538)  # 2.05 cents of edge before rounding
+    w.put(V.PAPER, RISK | dict(risk_today=99.4))
+    r = V.check(NFL, "yes")
+    assert r["verdict"] == "unproven" and r["qty"] == 1 and r["fee"] == .02 and r["ev"] == pytest.approx(.018)
+    w.nfl(False)
+    assert V.check(NFL, "yes")["fee"] == .02 and V.check(NFL, "yes")["qty"] == 1
+
+
+@pytest.mark.parametrize("bad", [dict(risk_today=NAN), dict(risk_today=-1e9), dict(open_risk=NAN), dict(open_risk=-1), dict(equity=NAN), dict(peak=NAN), dict(peak=0), dict(equity="5000"), dict(equity=True),
+                                 dict(positions=[dict(ticker="ABC", status="Open", qty=-9, price=1, fee=0)]), dict(positions=5)])
+def test_nonsense_paper_values_block(w, bad):
+    w.nfl(True, fair=.60)
+    w.put(V.PAPER, RISK | bad)
+    r = V.check(NFL, "yes")
+    assert r["verdict"] == "unproven" and r["max_stake"] == 0
+
+
+def test_paper_position_without_a_dash_is_harmless(w):
+    w.nfl(True, fair=.60)
+    w.put(V.PAPER, RISK | dict(positions=[dict(ticker="ABC", status="Open", qty=1, price=1, fee=0)]))
+    assert V.check(NFL, "yes")["verdict"] == "good"
+
+
+def test_edge_just_over_the_threshold_counts(w):
+    w.btc(p=.5 + .07 * .25 + .04 + 3e-7, bid=.49, ask=.50)
+    V.Board().tick()
+    assert len(out()["recent"]) == 1 and V.check(BTC, "yes")["verdict"] == "unproven"
+
+
+@pytest.mark.parametrize("line", ['{"coin": "BTC", "ts": 1}', '{"coin": "BTC", "ts": null, "ticker": 5, "p": {}}', "[1]", "7", '{"coin": "BT'])
+def test_one_bad_forecast_line_hides_nothing_else(w, line):
+    w.btc()
+    V.FORECASTS.write_text(line + "\n" + V.FORECASTS.read_text())
+    V.Board().tick()
+    assert out()["counts"]["unproven"] == 1
+
+
+def test_scan_price_without_its_own_time_is_unknown(w):
+    w.nfl(False)
+    w.markets.clear()  # no longer listed as open
+    V.Board().tick()
+    r = out()["rows"][0]
+    assert r["verdict"] == "unknown" and r["ts"] is None
+
+
+def test_one_trade_is_listed_once_when_it_becomes_good(w):
+    w.nfl(True, fair=.60)
+    w.put(V.PAPER, RISK | dict(risk_today=100))
+    V.Board().tick()
+    w.put(V.PAPER, RISK | dict(risk_today=0.0))
+    V.Board().tick()
+    assert [r["verdict"] for r in out()["recent"]] == ["good"]
+
+
+def test_half_written_log_line_does_not_swallow_the_next_record(w):
+    w.nfl(True, fair=.60)
+    V.LOG.write_text('{"call": {"ticker": "KXA')
+    V.Board().tick()
+    kept = [x for x in V.LOG.read_text().splitlines() if x.endswith("}")]
+    assert [list(json.loads(x))[0] for x in kept] == ["call", "alert"]
+    V.Board().tick()
+    assert len(w.sent) == 1 and len(out()["recent"]) == 1
+
+
+def test_unreadable_log_blocks_good(w, monkeypatch):
+    w.nfl(True, fair=.60)
+    V.LOG.mkdir()
+    assert V.check(NFL, "yes")["verdict"] == "unproven"
+
+
+def test_alert_never_rounds_the_stake_up(w):
+    V.notify(dict(side="yes", price=.5, max_stake=.6, title="t"))
+    V.notify(dict(side="yes", price=.5, max_stake=24.999, title="t"))
+    assert "$0.60" in w.sent[0][-1] and "$24.99" in w.sent[1][-1]
+
+
+def test_wording_when_results_are_missing_or_nothing_was_offered(w):
+    w.market(NFL, .49, .5)
+    assert "could not be read" in V.check(NFL, "yes")["evidence"]  # no results.json at all
+    w.btc()
+    x = json.loads(V.FORECASTS.read_text())
+    V.FORECASTS.write_text(json.dumps(x | dict(ask_n=0)) + "\n")
+    r = V.check(BTC, "yes")
+    assert r["verdict"] == "bad" and "one bet" not in r["reason"] and "nothing was on offer" in r["reason"]
+    w.put(V.REPORTS / "weather.json", dict(series="KXHIGHNY"))
+    w.market(NEW, .40, .44)
+    assert "own report (weather)" in V.check(NEW, "yes")["evidence"]
+
+
+def test_quotes_are_saved_with_their_own_times_and_fees(w):
+    w.nfl(False)
+    V.Board().tick()
+    q = json.loads(V.QUOTES.read_text())
+    assert q["fees"] == dict(KXNFLGAME=dict(mult=1.0, maker=True)) and q["quotes"][NFL]["ask"] == .5 and abs(q["quotes"][NFL]["ts"] - time.time()) < 5
+    assert not V.QUOTES.with_suffix(".tmp").exists()
