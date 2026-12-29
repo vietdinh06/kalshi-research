@@ -68,3 +68,55 @@ The same version is used for both coins. An idea that needs a feed `crypto_live.
 same rows (both quotes present, spread at most 5 cents). Only beating that price on new windows would be an edge.
 
 **Freeze:** the chosen version is refitted once on everything before 2026-12-16 and saved in `reports/crypto_v2.json`.
+
+## Log
+
+### Diagnosis of the old formula (development, 120,170 forecasts, 12,017 windows a coin)
+- It is already close to calibrated: calibration slope 0.98. By minute the favourite wins as often as stated, within 0.3 points.
+- **Leans UP:** outcomes given 40 to 50% happened 42.3% of the time (45.1% stated), and most other groups also came in below. The fitted constant carries
+  the last weeks' price direction forward. Overall shift -0.04 in log-odds.
+- **Time of day:** too sure from 00 to 02 UTC (favourites said 78.1%, won 75.7%), not sure enough from 14 to 18 UTC (77.5% said, 78.6% won).
+- **Volatility:** too sure in the most volatile fifth (79.8% said, 79.0% won), not sure enough in the calmest (75.6% said, 76.6% won).
+- **Distance:** slightly too sure when 2 to 3 standard deviations away (99.2% said, 98.8% won). Fine elsewhere.
+
+### Variants 0 to 11 (gain in log loss; positive is better)
+| Variant | Log loss | Over old | Over number 1 (95% range) |
+|---|---|---|---|
+| 0 old | 0.44475 | | |
+| 1 all history | 0.44463 | +0.03% | |
+| 2 gap error | 0.44462 | +0.03% | +0.00% (-0.01% to +0.01%) |
+| 3 student t | 0.44512 | -0.08% | -0.11% (-0.18% to -0.04%) |
+| 4 high-low vol | 0.44396 | +0.18% | +0.15% (+0.07% to +0.22%) |
+| 5 quarter-hour vol | 0.44429 | +0.10% | +0.08% (-0.00% to +0.16%) |
+| 6 fast vol | 0.44450 | +0.06% | +0.03% (+0.00% to +0.05%) |
+| 7 time left | 0.44482 | -0.02% | -0.04% (-0.08% to -0.01%) |
+| 8 other coin | 0.44471 | +0.01% | -0.02% (-0.06% to +0.02%) |
+| 9 momentum | 0.44452 | +0.05% | +0.02% (-0.06% to +0.10%) |
+| 10 fitted gap | 0.44482 | -0.02% | -0.04% (-0.08% to -0.00%) |
+| 11 bitstamp | 0.44469 | +0.01% | -0.01% (-0.04% to +0.01%) |
+
+### Numbers 12 to 16, described before they were run
+- 12, by the rule: high-low vol and fast vol together.
+- 13, by the plan: number 12 averaged in log-odds with a small boosted-tree model.
+- 14: number 12 with no built-in direction. The fitted constant is removed, because the diagnosis shows it carries old price direction forward.
+- 15: number 14 plus the quarter-hour pattern, because the diagnosis shows errors by time of day and number 5 only just missed.
+- 16: number 15 without fast vol, to see whether the smaller version is enough.
+
+No further variants after these.
+
+### Variants 12 to 16 (all 16 are now used)
+| Variant | Log loss | Over old (95% range) | Over number 1 |
+|---|---|---|---|
+| 12 winners together | 0.44395 | +0.18% (+0.02% to +0.33%) | +0.15% |
+| 13 with trees | 0.44395 | +0.18% (+0.02% to +0.34%) | +0.15% |
+| 14 no direction | 0.44364 | +0.25% (+0.08% to +0.42%) | +0.22% |
+| 15 no direction, quarter-hour | 0.44345 | +0.29% (+0.11% to +0.47%) | +0.27% |
+| 16 number 15 without fast vol | 0.44346 | +0.29% (+0.11% to +0.47%) | +0.26% |
+
+- Counting all 16 tries, luck alone gives a best variant this good about 0.1% to 0.4% of the time. The gain is probably real, and it is very small.
+- **Chosen: number 14.** Number 15 scored lowest, but neither 14 nor 16 is clearly worse (14 trails 15 by 0.04%, range -0.03% to +0.12%), and the rule
+  takes the simplest. Number 14 saves 27 numbers a coin, 16 about 210.
+
+### Fixed before the confirmation run
+- Old and new are both fitted on data before 2026-12-06: the old one on 23 days, the new one on all history.
+- Old against new is judged on every forecast in the block. Kalshi's price and the blend are compared on the rows with a usable quote.
