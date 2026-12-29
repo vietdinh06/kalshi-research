@@ -10,6 +10,7 @@ from .config import DATA, ROOT, STATE
 from .fees import fee
 from .ingest import flat, num
 from .kalshi import Kalshi
+from .luck import luck
 warnings.filterwarnings("ignore")
 
 DIR, REPORT = DATA / "weather", ROOT / "reports" / "weather.json"
@@ -306,7 +307,8 @@ def bets(x, p, thr, late=False):
     if late:
         o = o[o.late.between(.01, .99)].assign(price=lambda v: v.late)
     qty = np.floor(STAKE / o.price)
-    o["cost"] = qty * o.price + [fee(a, b) for a, b in zip(o.price, qty)]
+    o["qty"], o["fee"] = qty, [fee(a, b) for a, b in zip(o.price, qty)]
+    o["cost"] = qty * o.price + o.fee
     o["pnl"] = qty * o.win - o.cost
     return o
 
@@ -333,7 +335,14 @@ def result(x, p, thr, tail=.05):
         return dict(trades=0)
     lo, hi = boot(o.pnl, o.cost, o.day, tail)
     return dict(trades=len(o), days=int(o.day.nunique()), net=float(o.pnl.sum()), roi=float(o.pnl.sum() / o.cost.sum()), lo=lo, hi=hi,
-                late_roi=float(l.pnl.sum() / l.cost.sum()) if len(l) else None)
+                late_roi=float(l.pnl.sum() / l.cost.sum()) if len(l) else None, luck=chance_of_luck(o))
+
+
+def chance_of_luck(o):
+    """Report only, never part of the pass rule. Counts every combination tried, and moves all cities on a day together."""
+    fair = np.where(o.side == "yes", o.mid, 1 - o.mid)
+    r = luck(o.assign(fair=fair, event=o.day.map(str))[["price", "side", "qty", "fee", "event", "win", "fair"]], tried=len(WHEN) * len(KINDS) * len(THR))
+    return {k: r[k] for k in ("p", "p_single", "luck_roi")}
 
 
 def passes(r):
@@ -355,7 +364,7 @@ def score(x, split, primary_tail):
                 r = dict(when=w, kind=kind, thr=thr, primary=prim, **result(te, p, thr, primary_tail if prim else .05))
                 rows.append(r)
                 if r["trades"]:
-                    print(f"    >{thr:.2f}{' PRIMARY' if prim else ''} bets={r['trades']} net={r['net']:+.0f} roi={r['roi']:+.1%} [{r['lo']:+.1%},{r['hi']:+.1%}] late {r['late_roi'] or 0:+.1%}")
+                    print(f"    >{thr:.2f}{' PRIMARY' if prim else ''} bets={r['trades']} net={r['net']:+.0f} roi={r['roi']:+.1%} [{r['lo']:+.1%},{r['hi']:+.1%}] late {r['late_roi'] or 0:+.1%} luck p={r['luck']['p']:.3f}")
     return scores, rows
 
 

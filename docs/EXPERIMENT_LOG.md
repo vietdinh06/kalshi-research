@@ -178,3 +178,11 @@ Details: `docs/experiments/crypto_v2.md`.
 ## Cached Kalshi quotes, found 2026-12-29
 `/markets` and `/markets/{ticker}` serve prices roughly 8 to 20 seconds old (small sample). `/markets/orderbooks` does not. The crypto forward test logged cached
 quotes from its start, so its rows up to the fix are kept but judged separately. Play-money fills always used the order book.
+
+### High temperature validation, fit to 2026-06-30, scored on 2026-07-01 to 09-30 (12 combinations)
+- Data: 23,039 bulletins, 2,560 events with prices. Bulletins posted after their decision time were dropped before anything else.
+- No forecast beat the Kalshi midpoint. The model alone was 10.1% (evening) and 17.1% (morning) worse on Brier score; price + model was 0.7% worse
+  (evening) and level (morning).
+- Primary rule: 68 bets, -14.5% (99% range -39.6% to +13.9%), one hour late -13.9%. No combination had an interval above zero.
+- A chance-of-luck figure from `kalshiquant.luck` was added to the report before the final run. It is not part of the pass rule.
+- Validation gives no evidence of an edge. The final test is run anyway, once, unchanged.
