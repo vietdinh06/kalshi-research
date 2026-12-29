@@ -18,6 +18,7 @@ Research and paper trading only. There is no order-placing code, and `tests/test
 - `.venv/bin/python -m kalshiquant.record` and `.record stop`: order-book recorder (public data, no orders)
 - `.venv/bin/python -m kalshiquant.crypto_live run` and `.crypto_live stop`: live BTC/ETH forecasts, never trades
 - `.venv/bin/python -m kalshiquant.verdict check TICKER yes|no [PRICE]`, `.verdict run`, `.verdict stop`: is a trade good, unproven or bad
+- `.venv/bin/python -m kalshiquant.sim run`, `.sim stop`: play-money desks. `data/sim/*.jsonl` is the only record of their bets: never edit or delete it
 - `.venv/bin/python -m kalshiquant.log "title" "detail" [phase=status]` add to the dashboard log
 
 ## README

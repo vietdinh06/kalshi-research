@@ -42,10 +42,11 @@ Read this first in a new or compacted chat. Update it at every milestone and bef
 - `kalshiquant.record`: order books to `data/live`. Stops itself at 5 GB or under 20 GB free. A `caffeinate -s` tied to it keeps the Mac awake on AC.
 - `kalshiquant.crypto_live run`: forward test of the frozen crypto formulas. Never trades.
 - `kalshiquant.verdict run`: trade verdicts, re-quotes NFL and rescans every 30 minutes. Notifies only for good trades.
+- `kalshiquant.sim run`: play-money NFL and crypto accounts, started 2026-12-29 12:55. `data/sim/*.jsonl` is the record; never edit it.
 - `kalshiquant.server`: website. None of these restart after a reboot. Commands are in `CLAUDE.md`; logs are in `data/state/*.log`.
 
 ## Next steps
-1. Check that all four are running. If not, restart them with `nohup ... >> data/state/<name>.log 2>&1 &`.
+1. Check that all five are running. If not, restart them with `nohup ... >> data/state/<name>.log 2>&1 &`.
 2. About 2027-01-12: write the resting-order plan in the experiment log, then test it on the recordings plus public trades.
    The 3-second book recordings cannot give an exact queue position, so score a worst and a best case, let only the worst case pass, and drop block trades (`docs/repos/engines.md`).
 3. Crypto forward test: judge once per coin at 1,000 bets. At 1,000 bets only a true edge of about 8-9% is reliably detectable, so a miss does not prove there is none. Do not change `reports/crypto_frozen.json`.
