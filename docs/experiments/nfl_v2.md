@@ -81,7 +81,7 @@ Gain is the cut in Brier score against the best version at that point. P is the 
 | 22 | Less smoothing | +0.01% | +0.01% (P .99) | 0.00% | no, same reason |
 | 23 | Past misses from similar forecasts | +0.02% | +0.13% (P .99) | +0.08% (P .89) | margins only |
 
-16 to 19 were scored on 2021 to 2024 only.
+Variants 16 to 19 were scored on 2021 to 2024 only.
 
 ### Players: 17 of 20 allowed
 | # | Change | Receptions | Receiving yards | Rushing yards | Passing yards |
@@ -105,7 +105,7 @@ Gain is the cut in Brier score against the best version at that point. P is the 
 | 17 | Final recalibration | +0.02% | -0.02% | -0.02% | -0.06% |
 
 Bold: in the final version. 1 is a rule, not a choice. 2 and 3 were carried forward together for all four, although for receptions neither reached 90%.
-17 was compared with the version before 13 to 16. For receptions it reached P .91 there but was left out, because calibration was already right.
+Variant 17 was compared with the version before 13 to 16. For receptions it reached P .91 there but was left out, because calibration was already right.
 
 **A look-ahead fault was found and removed.** Variant 4 looked best, but counted only team mates who really took a snap. A backup quarterback with a snap
 gives away an injury or a blowout. Variant 6 uses who was expected to play. About a third to half of the gain disappeared, so variant 4 was thrown out.
@@ -117,3 +117,49 @@ Teams: 1 + 10 + 13 + 15 (totals) + 17 + 23 (margins). Players: 2 + 3 for all; 5 
 Development gain over the old model: winner +2.3% (0.6% to 3.9%), spread +1.4% (0.2% to 2.5%), total +1.6% (0.0% to 3.2%) on 2021 to 2024;
 receptions +1.1%, receiving yards +1.3%, rushing yards +1.9%, passing yards +3.5% on 2022 to 2024, all ranges above zero.
 These are the winners of many tries, so expect less on the confirmation block.
+
+---
+# Confirmation block, scored once on 2026-12-29
+2025 season and 2026 weeks 1 to 9, 31 weeks. Brier score, lower is better; 95% ranges from resampling weeks. `confirm` now refuses to run again.
+
+| Forecast | Contracts | Old | New | Gain | Calibration slope, old to new |
+|---|---|---|---|---|---|
+| Game winner | 419 | 0.2245 | 0.2214 | +1.4% (-0.8% to +3.5%) | 1.27 to 1.05 |
+| Spread | 5,052 | 0.1711 | 0.1690 | +1.3% (-0.4% to +2.9%) | 1.03 to 1.02 |
+| Total points | 2,947 | 0.2103 | 0.2054 | +2.4% (+0.3% to +4.4%) | 0.91 to 0.97 |
+| Receptions | 25,262 | 0.1691 | 0.1672 | +1.1% (+0.6% to +1.6%) | 1.03 to 1.03 |
+| Receiving yards | 26,086 | 0.1779 | 0.1769 | +0.6% (-0.1% to +1.1%) | 0.99 to 0.98 |
+| Rushing yards | 12,008 | 0.1774 | 0.1743 | +1.8% (+0.8% to +2.6%) | 1.00 to 1.03 |
+| Passing yards | 6,288 | 0.1777 | 0.1728 | +2.7% (+0.9% to +4.6%) | 0.96 to 1.02 |
+
+Better in all seven. The range is above zero in four: total points, receptions, rushing yards and passing yards. Winner, spread and receiving yards point the same
+way but are not certain. The old player models used the closing sportsbook line and the new ones do not, so those gains are if anything understated.
+
+## Against Kalshi's price, one hour before kickoff, same block
+| Market | Contracts | Games | Old | New | Kalshi | New against old | New against Kalshi |
+|---|---|---|---|---|---|---|---|
+| Game winner | 416 | 416 | 0.2249 | 0.2219 | 0.2132 | +1.4% (-0.7% to +3.5%) | -4.1% (-7.1% to -1.1%) |
+| Spread | 2,035 | 415 | 0.1918 | 0.1891 | 0.1790 | +1.4% (-0.5% to +3.3%) | -5.6% (-8.3% to -3.2%) |
+| Total points | 1,621 | 410 | 0.2060 | 0.2007 | 0.1985 | +2.6% (+0.6% to +4.4%) | -1.1% (-3.4% to +1.1%) |
+| Receptions | 4,727 | 281 | 0.1635 | 0.1631 | 0.1593 | +0.3% (-0.7% to +1.1%) | -2.3% (-3.8% to -0.8%) |
+| Receiving yards | 5,655 | 330 | 0.1860 | 0.1854 | 0.1800 | +0.3% (-0.7% to +1.2%) | -3.0% (-4.9% to -1.4%) |
+| Rushing yards | 2,756 | 316 | 0.1787 | 0.1774 | 0.1705 | +0.7% (-0.4% to +1.8%) | -4.1% (-6.4% to -1.8%) |
+| Passing yards | 1,112 | 323 | 0.1799 | 0.1764 | 0.1700 | +1.9% (-0.9% to +4.8%) | -3.8% (-7.4% to -0.7%) |
+
+**The new version is still less accurate than Kalshi in all seven.** Only for total points does the range include a tie. On the contracts Kalshi really lists, only
+total points is clearly better than the old model. There is no sign of an edge, and no betting rule was tested.
+
+# Frozen version
+- `nfl_v2.chances(rows)` adds `v2` and `v2_why` to rows with `series, game_id, yes_sub_title, floor_strike`. About 15 seconds for 1,800 contracts.
+- Everything learned uses games before 2026 week 10. Settings and a fingerprint are in `reports/nfl_v2.json`; past forecasts are in `data/nfl_v2/past.parquet`.
+  Trees are refitted from the same rows with the same seed, so no model file is loaded.
+- First live look, 2026-12-29: Buffalo at Miami 87% (old 79%, Kalshi 91.5%). Baltimore at Cincinnati moved the wrong way: Baltimore 38% (old 31%, Kalshi 18.5%).
+- **Weak spot:** the expected starter comes from `games.csv` and can be wrong. That day it named McCarthy for New York while Kalshi listed Winston.
+  Yards of a quarterback not expected to start are left blank, but the team forecast would still use the wrong man.
+- Inactive players not on the injury report, resting starters in week 18, and coaching changes are not handled.
+
+# To judge on future games
+Count only games after 2026-12-29, with both versions and the Kalshi price saved at the same moment before kickoff.
+1. New against old on the same contracts, by week. The gains are 1% to 3%, so expect to need about a full season.
+2. New against Kalshi. The lower end of the range must be above zero before anyone calls it an edge. The seven types are seven chances to be lucky.
+3. Total points first, as the closest to Kalshi. That choice was made after seeing the table above, so only new games can support it.
