@@ -79,3 +79,22 @@ Question: are Kalshi prices outside the NFL biased by enough to beat fees and th
 - Best results: NBA winner +14.3% (-29.2% to +60.9%, 74 trades) and NBA spread +10.4% (-9.0% to +30.8%, 124 trades). Both ranges include a loss.
 - NBA rebounds: recalibration reduced error by 0.40% (0.18% to 0.63%), but that is too small to cover fees. One such result in 20 can be luck.
 - Data check before scoring: 67,632 usable quotes, no quote after the decision time, no game in both periods. Full table: `reports/sports.json`.
+
+## Crypto up/down, 15 minutes: plan fixed on 2026-12-29, before prices or formulas were compared with outcomes
+Markets: KXBTC15M and KXETH15M. YES pays if the index average over the last minute is at least the average over the minute before the
+window opened (the strike, known at the open). About 4,360 windows each from 2026-11-13.
+- **Formula.** P(up) = F( (ln(S/K) - b) / (sigma * sqrt(tau - 40)) ), with S the Coinbase price, K the strike, tau seconds left (at least 60).
+  The 40 comes from settling on a 60 s average: the average of a random walk over its last 60 s has variance (tau - 60) + 60/3.
+  b is the recent gap between Coinbase and past strikes. F is a normal curve recalibrated on fit data, which allows fat tails.
+- **Volatility.** HAR regression (Corsi 2009) in logs: squared one-minute returns over 15 min, 1 h, 6 h and 24 h, plus time of day and weekend.
+- **Forecasts compared:** Kalshi midpoint; recalibrated midpoint; formula alone; midpoint + formula; midpoint + formula + recent
+  5, 15 and 60 minute returns scaled by volatility (momentum or reversal).
+- **Decision times:** 2, 5, 8, 11 and 13 minutes after the open. At most one trade per coin and window: the first time the rule fires.
+- **Trades:** taker, at the quoted ask or one minus the bid, exact fee, $50 flat, spread at most 5 cents, price 3 to 97 cents.
+  Thresholds 1, 2 and 4 cents of expected value after fees.
+- **Periods:** fit before 2026-12-06, validation 2026-12-06 to 12-15, final test 2026-12-16 to 2026-12-29 12:00 UTC, scored once.
+- **Choice:** per coin, the variant with the best lower 95% bound in validation, with at least 100 trades.
+- **Uncertainty:** resample six-hour blocks, because nearby windows share volatility and drift.
+- **Pass rule:** lower end of the final return interval above zero with the 5% error split over the two coins, and still above zero return
+  when the fill is taken one minute after the signal. A pass allows paper trading only.
+- **Known limits:** Coinbase stands in for the settlement index; both quotes are read at the same minute mark, which assumes no delay.
