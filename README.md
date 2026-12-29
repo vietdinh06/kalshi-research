@@ -86,6 +86,7 @@ Background programs do not restart after a reboot.
 |---|---|
 | [Experiment log](docs/EXPERIMENT_LOG.md) and [newer experiments](docs/experiments/) | Every plan and result, including failures and mistakes |
 | [Architecture](docs/ARCHITECTURE.md) and [data dictionary](docs/DATA_DICTIONARY.md) | How the parts fit together |
+| [Accuracy metrics](docs/METRICS.md) | How good the forecasts are, next to simple baselines and Kalshi |
 | [Model validation](docs/MODEL_VALIDATION.md) | How the tests are judged |
 | [Risk policy](docs/RISK_POLICY.md) | Limits on the strict paper account |
 | [Research](docs/RESEARCH.md) and [roadmap](docs/ROADMAP.md) | Sources and what comes next |
