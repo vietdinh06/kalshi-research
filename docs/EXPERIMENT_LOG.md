@@ -127,3 +127,30 @@ window opened (the strike, known at the open). About 4,360 windows each from 202
 ### Resting-order test: data collection started 2026-12-29
 - The recorder saves books; Kalshi keeps public trades, which will show when a resting order would have filled.
 - Rules will be written here before the recordings are compared with outcomes. Earliest useful date: about 2027-01-12.
+
+## Daily high temperature: plan fixed on 2026-12-29, before any price or forecast was compared with an outcome
+Question: does a forecast from public weather-model data beat Kalshi after fees?
+- **Markets:** 20 US cities (`KXHIGH` NY, CHI, AUS, MIA, DEN, LAX, PHIL, and T-prefixed SFO, SEA, PHX, HOU, DC, DAL, BOS, ATL, LV, MIN, NOLA,
+  OKC, SATX). Each city and day is one event of about six contracts. They settle on the station's daily climate report maximum; from
+  2026-08-14 the rules name The Weather Company as the source, with the same stations. The day is midnight to midnight local standard time.
+- **Settlement check, done:** station maxima from NOAA's regional climate centers (ACIS) equal Kalshi's settlement value on 97.3% to 100% of days
+  in each city since 2025 (Houston lowest, from a run of days in July 2026 that ACIS now shows 2 to 4 degrees lower). Bets are scored on Kalshi's own settlement.
+- **Forecast source:** National Blend of Models text bulletins (NBS) in NOAA's public archive, by run: daytime maximum and its spread. The lead time is
+  part of the file. The archive's file time shows when each bulletin was posted (sampled: 37 to 92 minutes after the run). Any bulletin
+  posted after the decision time is dropped. Open-Meteo's stitched history was not used.
+- **No observations:** the Iowa archive of hourly observations stopped accepting connections during setup, so same-day temperatures are not used.
+- **Decision times:** evening = 21:00 UTC the day before, with the 18 UTC run. Morning = 15:00 UTC on the day, with the 12 UTC run.
+- **Model:** maximum = bulletin value + correction. Correction: ridge regression (penalty 10) on city and on the average miss of the last 30 known days
+  (up to two days before the market day). Spread: ridge on city and log of the bulletin's spread. Shape: the smoothed pooled distribution of past
+  scaled misses. Refitted each month on earlier days only, from 2025-06-01. Contract chances are sums over whole degrees.
+- **Forecasts compared:** Kalshi midpoint; recalibrated midpoint; model alone; price + model (logistic on both in log-odds, all cities pooled).
+- **Quotes:** last hourly candle ending by the decision time, at most 3 h old, 0 < bid < ask < 1, spread at most 10 cents, price 3 to 97 cents.
+- **Trades:** taker at the ask or one minus the bid, exact fee, $50 flat, at most one contract per event (highest expected value).
+- **Periods:** price fit 2026-02-11 to 09-30 (every third day, ten cities a day chosen by hash, 780 events). For validation only, it is split at
+  2026-07-01. **Final test:** 2026-10-01 to 12-28, all 20 cities, 89 days, scored once with the fit from all earlier days.
+- **Primary rule, the only one that can pass:** evening, price + model, expected value over 2 cents. The other 11 combinations of two times, three
+  forecasts and two thresholds (2 and 4 cents) are exploratory.
+- **Uncertainty:** resample whole days, because cities share weather. **Pass rule:** at least 100 bets, lower end of the 99% interval for the
+  final return above zero, and a positive return when filled one hour later. A pass allows paper trading only, after an audit.
+- **Known limits:** displayed size is unknown; the bulletin's maximum covers roughly 7 a.m. to 1 a.m., so highs set just after midnight are missed;
+  hourly candles hide moves within the hour.
