@@ -1,0 +1,54 @@
+name: PR checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: {python-version: "3.13", cache: pip, cache-dependency-path: requirements.lock}
+      - run: pip install --only-binary :all: -r requirements.lock
+      - run: python -m kalshiquant.fetch_nfl
+      - run: python -m pytest -q tests
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false, fetch-depth: 0}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: {python-version: "3.13"}
+      - name: Key files must never be committed
+        run: test -z "$(git log --all --name-only --format= | grep -E '(^|/)viet\.txt$|\.(pem|key)$')"
+      - name: Secret scan of the full history
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --no-banner
+      - run: pip install --only-binary :all: bandit pip-audit
+      - run: bandit -q -ll -r kalshiquant
+      - name: Known vulnerabilities
+        # CVE-2026-92786 needs a malicious LightGBM model file; this project never loads model files.
+        run: pip-audit -r requirements.lock --no-deps --disable-pip --ignore-vuln CVE-2026-92786 --ignore-vuln GHSA-fhjh-xqqj-cjf5
+  claude-review:
+    # Runs only after the repository variable CLAUDE_REVIEW is set to "on" and the ANTHROPIC_API_KEY secret is added.
+    if: github.event_name == 'pull_request' && vars.CLAUDE_REVIEW == 'on' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false, fetch-depth: 0}
+      - uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: |
+            Review this pull request against CLAUDE.md. Look first for look-ahead leakage, held-out weeks used for tuning,
+            optimistic fills or fees, loosened risk limits, and any order-placing or key-reading code. Comment only on real problems.

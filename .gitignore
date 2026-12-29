@@ -1,0 +1,12 @@
+# secrets
+viet.txt
+*.txt
+*.pem
+*.key
+.env*
+!requirements.txt
+# generated
+.venv/
+data/
+__pycache__/
+.pytest_cache/
