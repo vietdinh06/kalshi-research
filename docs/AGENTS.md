@@ -7,6 +7,8 @@ The main agent plans, hands out work, checks results, commits, pushes and talks 
 | trade-verdict | Says whether a trade is good, unproven or bad, and alerts on good ones | `kalshiquant/verdict.py`, `tests/test_verdict.py`, `data/state/verdicts.json`, `data/live/verdicts.jsonl` |
 | trade-verdict (also) | NFL ranking and price history for charts | `kalshiquant/board.py`, `tests/test_board.py` |
 | paper-sim | Two aggressive play-money accounts, NFL and crypto | `kalshiquant/sim.py`, `tests/test_sim.py`, `docs/experiments/sim.md`, `data/sim/`, `data/state/sim.json` |
+| sports-desk | Live play-money signals for NBA, NHL, college basketball and soccer | `kalshiquant/sports_desk.py`, `tests/test_sports_desk.py`, `docs/experiments/sports_desk.md` |
+| repo-review (two) | Reads outside repositories for ideas and risks, never runs them | `docs/repos/<group>.md` |
 | dashboard | The website | `web/`, `kalshiquant/server.py`, `tests/test_server.py` |
 | news-signals | News watchlist, sentiment and its test | `kalshiquant/news.py`, `tests/test_news.py`, `docs/experiments/news.md`, `data/news/`, `data/watchlist.json`, `data/state/news.json` |
 | market-research | Tests one new market family at a time | its own `kalshiquant/<market>.py`, `tests/test_<market>.py`, `reports/<market>.json`, `data/<market>/` and `docs/experiments/<market>.md` |
@@ -46,6 +48,7 @@ Website: `GET /api/check?ticker=&side=&price=` returns a row, or HTTP 400 `{erro
 | Hourly and daily crypto price levels | `crypto_levels` | 0.5 |
 | Economic releases and gas prices | `economics` | 0.5 |
 | Prices that contradict each other | `consistency` | 0.5 |
+| Live sports desk | `sports_desk` | 0.3 |
 
 - Testing more ideas makes a lucky pass more likely. Each new topic names one primary rule in advance, and passes only if the lower end of its 99% interval is above zero. Everything else is exploratory and cannot pass.
 - A pass also has to survive the results-auditor before any verdict may say good.
@@ -80,3 +83,25 @@ User request, 2026-12-29: simulate investing the paper money in NFL and crypto s
 - bet: `id, ts, ticker, title, plain, side, qty, price, fee, cost, chance` (our formula's estimate)`, market_chance` (Kalshi midpoint then)`, why, closes, mark, value, outcome, net, settled_ts`
 
 Open bets are valued at the price they could be sold for now. Every bet and settlement is also appended to `data/sim/<account>.jsonl`, which is the record; `sim.json` is rebuilt from it.
+
+## Trading desks (user request, 2026-12-29)
+"Different trading agents handle different types of markets", with live charts. Each desk is a program for one market family with its own play-money account. Desks are ordinary code, not chat agents, so they run all day at no cost and can be tested. Each starts at $5,000 when it goes live, never with backtest results.
+
+| Desk | Signal from | Owner of the signal |
+|---|---|---|
+| `nfl` | our NFL model | paper-sim |
+| `crypto` | frozen 15-minute formulas | paper-sim |
+| `weather` | daily high temperature model | market-research (weather) |
+| `crypto_levels` | hourly and daily price levels | market-research (crypto_levels) |
+| `economics` | gas prices and releases | market-research (economics) |
+| `sports` | rules chosen in the other-sports test | sports-desk |
+
+A desk module offers `signals() -> {ts, name, rule, note, every, rows: [row...]}` and only reads public data:
+- row: `ticker, title, plain, chance` (that YES wins)`, bid, ask, quote_ts, forecast_ts, event` (bets sharing one outcome)`, closes, why`
+- `every`: seconds between calls. Rows that cannot be forecast are left out, never guessed.
+
+`kalshiquant/desks.py` (paper-sim) runs all desks in one process, keeps a failure in one from stopping the others, and saves `data/state/desk_<name>.json`. `kalshiquant/sim.py` sizes, fills, settles and values every account the same way. `sim.json` `accounts` then has one entry per live desk, so readers must loop over it and not assume two.
+
+A desk may trade play money without having passed a test. Its note must say what its test showed. Only a pass plus the audit and approval can make a verdict good.
+
+Weather page data, `data/state/weather.json`: `{ts, note, cities: [{city, station, day, forecast_high, low80, high80, observed_so_far, updated, bins: [{ticker, label, chance, market_chance, bid, ask}], history: [{ts, forecast_high}]}], accuracy}`.
