@@ -54,3 +54,17 @@
 ### First live scan, 2026-12-29
 - The price + model blend puts negative weight on the team ratings (spread -0.49), so its "fair value" moved away from both the price
   and the model. Signals now show the Kalshi midpoint as best estimate for any type that failed, with the model beside it.
+
+## Other sports: plan fixed on 2026-12-29, before prices were compared with outcomes
+Question: are Kalshi prices outside the NFL biased by enough to beat fees and the spread, using price alone?
+- **Markets:** 25 types across NBA, NHL, college basketball (men, women), college football, Premier League and Champions League.
+  Settled 2026-11-11 to 2026-12-29. Sampled by ticker hash: at most 4 spread and 4 total contracts per game, 1 per player and stat,
+  every other type in full.
+- **Decision time:** four hours before Kalshi's listed expiry, which is about one hour before the start (expiry is start + 3 h; trading
+  volume rises from then on). Last hourly candle ending by then, at most 6 h old. Same quote limits as the NFL test.
+- **Fit:** games expiring before 2026-12-08. **Test:** 2026-12-08 onward, scored once.
+- **One rule, nothing to choose:** logistic recalibration of the midpoint in log-odds, fitted separately per type. Buy at the ask (or
+  one minus the bid) when expected value after fees is above 1 cent. One contract per game and type, or per player and stat. $50 flat.
+- **Pass rule:** lower end of the game-resampled return interval above zero, with the 5% error rate split across the 25 types
+  (0.1% tail each side), and at least 100 test trades. The pooled result is reported with an ordinary 95% interval.
+- **Known limits:** seven weeks of data; displayed size unknown; types share games, so they are not independent.
