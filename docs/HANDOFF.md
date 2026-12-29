@@ -32,7 +32,7 @@ Read this first in a new or compacted chat. Update it at every milestone and bef
 ## Agent team (2026-12-29)
 - The user asked for work to be split across subagents, more of them on market research, and to be told whether a trade is good or not. Roles, file ownership and contracts: `docs/AGENTS.md`.
 - Trade verdicts are live on the Trades tab (`kalshiquant.verdict run`). Nothing has passed, so nothing can be good. The results-auditor is checking it.
-- Research under way: `weather`, `crypto_levels`, `economics`, `consistency`. Any pass must survive the results-auditor.
+- Finished, no edge: `crypto_levels`, `economics` (`docs/experiments/`). Research under way: `weather`, `consistency`, and tuning in `nfl_v2`, `crypto_v2`. Any pass must survive the results-auditor.
 - News watchlist (user request, inspired by market-pulse-ai) under way: `kalshiquant/news.py` and a News tab. Background information only until its own forward test.
 - Trading desks (user request): one play-money account per market type, `docs/AGENTS.md`. Signals ready: sports. In progress: NFL, crypto, weather, crypto_levels, economics.
 - The 20 repositories in the user's list: both groups reviewed (`docs/repos/`), none used. Building our own scorecard, luck test and look-ahead check from their ideas.

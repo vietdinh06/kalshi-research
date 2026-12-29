@@ -15,10 +15,11 @@ Every test sets its rules first, then scores held-out data once, using real bid 
 | Bitcoin, up or down in 15 minutes | 174 | +11.3% | -12.5% to +45.2% | No |
 | Ethereum, up or down in 15 minutes | 466 | -11.8% | -26.5% to +4.9% | No |
 | Bitcoin and Ethereum price levels, hourly and 5 PM | 174 | -3.0% | -22.5% to +20.5% | No |
+| Daily US gas prices | 76 | -0.6% | -17.0% to +15.8% | No |
 
-A result passes only if its whole range is above zero. Ranges are 95% for sports, 97.5% for the 15-minute markets and 99% for price levels.
+A result passes only if its whole range is above zero. Ranges are 95% for sports, 97.5% for the 15-minute markets and 99% for price levels and gas.
 
-**Being tested now:** daily high temperatures, gas prices and economic releases, and Kalshi prices that contradict each other.
+**Being tested now:** daily high temperatures, and Kalshi prices that contradict each other.
 
 ## The website
 

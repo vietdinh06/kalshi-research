@@ -161,3 +161,7 @@ Question: does a forecast from public weather-model data beat Kalshi after fees?
 ## Crypto price levels, hourly and 5 PM: scored 2026-12-29, not passed
 Plan, amendments and full result: `docs/experiments/crypto_levels.md`. 174 held-out bets returned -3.0% (99% range -22.5% to +20.5%).
 Forecast error was level with Kalshi's (0.1% better, -0.9% to +1.1%). The rule bet far less often than planned, so a small edge cannot be ruled out.
+
+## Daily gas prices: scored 2026-12-29, not passed
+Plan and full result: `docs/experiments/economics.md`. 76 held-out bets returned -0.6% (99% range -17.0% to +15.8%), and it missed the 100-bet minimum.
+Error was 1.8% worse than Kalshi's. The forecast alone made +29.6% in validation and lost 57% in the final test. Other economic series have too few releases.
