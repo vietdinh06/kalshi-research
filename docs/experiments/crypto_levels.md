@@ -66,3 +66,43 @@ at 08:00 UTC, not at these hours. DVOL is a 30-day measure and is assumed not to
 - Quotes exist at 94% to 100% of decision times and 76% to 100% are usable. Most losses are one-sided prices late in the event. One market has no candles.
 - No event is in both periods. Every sampled event has a forecast except 54 around the Coinbase outage, which ran from 2026-12-19 16:05 to 18:13 UTC.
 - The fitted moves are about 13% wider than the volatility forecast alone suggests, with fat tails; the empirical distribution carries both.
+
+## Results, scored once on 2026-12-29: not passed
+Primary rule, over 4 cents. Ranges are 99%, resampled by day.
+
+| Period | Events with a usable quote | Bets | Net | Return | One minute late | Model error against Kalshi |
+|---|---|---|---|---|---|---|
+| Final, 2026-07-01 to 11-10 | 1,423 | 174 on 97 days | -$269 | -3.0% (-22.5% to +20.5%) | -2.0% | 0.1% better (-0.9% to +1.1%) |
+| Recent, 2026-11-24 to 12-28 | 1,583 | 228 on 35 days | +$1,529 | +12.9% (-29.3% to +58.2%) | +5.4% | 0.4% worse (-1.7% to +0.8%) |
+
+- The model is about as accurate as the Kalshi price, not better. Where it disagreed enough to bet in the final period, it expected 69% wins, the price
+  implied 62%, and 64% won. That is less than fees need.
+- The rule fired far less often than planned: 174 final bets, not about 600. The range is about +/-21%, not +/-12%, so this test cannot rule out a small edge.
+
+### Exploratory, cannot pass
+| Variant | Bets | Return (99% range) |
+|---|---|---|
+| Final, over 2c | 479 | +1.2% (-13.5% to +18.1%) |
+| Final, over 6c | 67 | -3.5% (-29.0% to +25.0%) |
+| Final, BTC hourly | 80 | -5.5% (-38.5% to +37.5%) |
+| Final, ETH hourly | 55 | -6.3% (-39.1% to +32.7%) |
+| Final, BTC 5 PM | 26 | +7.9% (-18.8% to +28.1%) |
+| Final, ETH 5 PM | 13 | +4.4% (-33.8% to +26.8%) |
+| Recent, over 2c | 588 | +6.3% (-18.4% to +30.9%) |
+| Recent, over 6c | 65 | +80.1% (-25.5% to +216.3%) |
+| Recent, BTC hourly | 115 | -4.9% (-50.2% to +54.1%) |
+| Recent, ETH hourly | 108 | +34.5% (-39.5% to +110.2%) |
+| Recent, BTC 5 PM | 3 | -100% (too few days for a range) |
+| Recent, ETH 5 PM | 2 | +35.0% (too few days for a range) |
+| Recent, ranges, hourly | 46 | -38.7% (-75.5% to -3.9%) |
+| Recent, price + model fitted on the final period | 10 | +2.2% (-41.7% to +32.2%) |
+
+- In the final period the 5 PM events show the best accuracy (BTC 2.7% better than Kalshi, ETH 2.1%), but both ranges include zero and both were worse
+  than Kalshi in the recent period. This is not a lead without new data.
+- The recent profit comes from cheap ETH bets on a path already used by another test, and its range includes a large loss.
+
+### Not checked
+- Displayed size at the quote; $50 fills are assumed.
+- Direct option-implied probabilities, and any strike other than the one sampled per event.
+- Whether Deribit ever revised DVOL.
+- July 1 to November 10 is now used up for these ideas, as are the recent weeks.
