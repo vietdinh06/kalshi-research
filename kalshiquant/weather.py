@@ -4,6 +4,7 @@ import calendar, datetime as dt, hashlib, json, re, sys, time, warnings
 from concurrent.futures import ThreadPoolExecutor
 from email.utils import parsedate_to_datetime
 import httpx, numpy as np, pandas as pd
+from scipy.stats import norm
 from sklearn.linear_model import LogisticRegression, Ridge
 from .config import DATA, ROOT, STATE
 from .fees import fee
@@ -192,6 +193,191 @@ def fetch_quotes():
     print("DONE", flush=True)
 
 
+# ---------- forecast
+def available(b):
+    """Bulletins posted in time for their decision."""
+    day = pd.to_datetime(b.day).dt.date
+    cut = [utc(d, WHEN[w][0]) for d, w in zip(day, b.when)]
+    return b[b.posted <= np.array(cut)]
+
+
+def misses(b, highs):
+    """Bulletins with their miss and the average miss of the last 30 days known at the decision."""
+    b = b.merge(highs.assign(station=highs.series.str.removeprefix("KXHIGH").map(lambda c: CITY[c][0])), on=["station", "day"])
+    b["miss"] = b.high - b.f
+    out = []
+    for _, g in b.groupby(["when", "station"]):
+        g = g.set_index(pd.to_datetime(g.day)).sort_index().asfreq("D")
+        # The latest maximum in use is for two days before: the day before is not final at the evening decision.
+        g["bias"] = g.miss.shift(2).rolling(30, min_periods=10).mean()
+        out.append(g.dropna(subset=["f", "sd"]))
+    b = pd.concat(out).reset_index(drop=True)
+    return b.assign(bias=b.bias.fillna(0), lsd=np.log(b.sd.clip(lower=.5)))
+
+
+def dummies(b):
+    return np.array([[float(s == c) for c, _ in CITY.values()] for s in b.station])
+
+
+def spread_model(tr, te):
+    """Centre, scale and the pooled past scaled misses, from days in tr only."""
+    X = lambda b: np.c_[dummies(b), b.bias]
+    Z = lambda b: np.c_[dummies(b), b.lsd]
+    m = Ridge(10).fit(X(tr), tr.miss)
+    r = (tr.miss - m.predict(X(tr))).values
+    s = Ridge(10).fit(Z(tr), np.log(np.abs(r) + .25))
+    k = np.exp(s.predict(Z(tr)))
+    z = r / k
+    return te.f.values + m.predict(X(te)), np.exp(s.predict(Z(te))), np.sort(z)
+
+
+def cdf(x, z, h=.25):
+    """Smoothed distribution of past scaled misses."""
+    return norm.cdf((np.asarray(x)[:, None] - z[None, ::max(1, len(z) // 1500)]) / h).mean(1)
+
+
+def chance(kind, lo, hi, mu, k, z):
+    """Chance of a contract, for a maximum in whole degrees: greater than lo, less than hi, or lo to hi inclusive."""
+    a = np.where(kind == "greater", lo + .5, np.where(kind == "between", lo - .5, -999.))
+    b = np.where(kind == "less", hi - .5, np.where(kind == "between", hi + .5, 999.))
+    return np.clip(cdf((b - mu) / k, z) - cdf((a - mu) / k, z), .001, .999)
+
+
+def forecasts(b):
+    """Monthly refits, each on days whose maximum was known before the month began."""
+    out = []
+    b = b.assign(d=pd.to_datetime(b.day).dt.date)
+    for w in WHEN:
+        x = b[b.when == w]
+        for month, te in x[x.d >= FIT].groupby(x.d.map(lambda d: d.replace(day=1))):
+            tr = x[(x.d < month - dt.timedelta(1)) & x.miss.notna()]
+            mu, k, z = spread_model(tr, te)
+            out.append((te.assign(mu=mu, k=k), z))
+    return out
+
+
+# ---------- prices and bets
+def quotes(m):
+    q = pd.concat([pd.read_parquet(f) for f in (DIR / "quotes").glob("*.parquet")])
+    q = q[q.ticker.isin(m.ticker)].sort_values("end_ts")
+    out = []
+    for w, (h, _, _) in WHEN.items():
+        t = m[["ticker"]].assign(when=w, T=m.day.map(lambda d: utc(d, h)))
+        for lag, name in ((0, ""), (3600, "_next")):
+            x = q.merge(t, on="ticker")
+            x = x[(x.end_ts <= x["T"] + lag) & (x.end_ts > x["T"] + lag - 3 * 3600)].groupby("ticker").tail(1)
+            t = t.merge(x[["ticker", "bid", "ask", "end_ts"]].rename(columns=lambda c: c if c == "ticker" else c + name), on="ticker", how="left")
+        out.append(t)
+    return pd.concat(out)
+
+
+def panel(last):
+    """Every usable contract up to `last`. Outcomes after it are never loaded into the panel."""
+    m = events()
+    m = m[m.day <= last]
+    b = pd.read_parquet(DIR / "nbm.parquet")
+    highs = pd.read_parquet(DIR / "highs.parquet")
+    b = misses(available(b[b.day <= str(last)]), highs[highs.day <= str(last)])
+    q, out = quotes(m), []
+    for f, z in forecasts(b):
+        x = m.assign(station=m.series.str.removeprefix("KXHIGH").map(lambda c: CITY[c][0])).merge(
+            f[["when", "station", "d", "f", "mu", "k"]].rename(columns={"d": "day"}), on=["station", "day"]).merge(q, on=["ticker", "when"])
+        if len(x):
+            x["pm"] = chance(x.strike_type.values, x.floor_strike.values, x.cap_strike.values, x.mu.values, x.k.values, z)
+            out.append(x)
+    x = pd.concat(out)
+    x["mid"] = (x.bid + x.ask) / 2
+    ok = (x.bid > 0) & (x.ask < 1) & (x.ask > x.bid) & (x.ask - x.bid <= .10 + 1e-9) & x.y.isin([0, 1])
+    return x[ok].reset_index(drop=True)
+
+
+def blend(tr, te, kind):
+    if kind == "model alone":
+        return pd.Series(te.pm.values, te.index)
+    X = lambda x: lg(x.mid.values)[:, None] if kind == "recalibrated price" else np.c_[lg(x.mid.values), lg(x.pm.values) - lg(x.mid.values)]
+    return pd.Series(LogisticRegression(C=1.0).fit(X(tr), tr.y).predict_proba(X(te))[:, 1], te.index)
+
+
+def bets(x, p, thr, late=False):
+    o = pd.concat([x.assign(side=s, price=c, late=n, prob=pr, win=w) for s, c, n, pr, w in
+                   (("yes", x.ask, x.ask_next, p, x.y), ("no", 1 - x.bid, 1 - x.bid_next, 1 - p, 1 - x.y))])
+    o["ev"] = o.prob - o.price - .07 * o.price * (1 - o.price)
+    o = o[(o.ev > thr) & o.price.between(.03, .97)].sort_values(["ev", "ticker"], ascending=[False, True]).drop_duplicates("event_ticker")
+    if late:
+        o = o[o.late.between(.01, .99)].assign(price=lambda v: v.late)
+    qty = np.floor(STAKE / o.price)
+    o["cost"] = qty * o.price + [fee(a, b) for a, b in zip(o.price, qty)]
+    o["pnl"] = qty * o.win - o.cost
+    return o
+
+
+def boot(a, b, day, tail=.05, n=10000):
+    """Interval for sum(a) / sum(b), resampling whole days."""
+    d = pd.DataFrame(dict(a=np.asarray(a, float), b=np.asarray(b, float), g=np.asarray(day))).groupby("g").sum().values
+    if len(d) < 5:
+        return float("nan"), float("nan")
+    s = d[np.random.default_rng(11).integers(0, len(d), (n, len(d)))].sum(1)
+    return tuple(float(v) for v in np.quantile(s[:, 0] / s[:, 1], [tail / 2, 1 - tail / 2]))
+
+
+def brier(x, p):
+    a, b = (x.mid - x.y) ** 2, (p - x.y) ** 2
+    lo, hi = boot(a - b, a, x.day)
+    return dict(n=len(x), events=int(x.event_ticker.nunique()), days=int(x.day.nunique()), market=float(a.mean()), ours=float(b.mean()),
+                gain=float(1 - b.sum() / a.sum()), lo=lo, hi=hi)
+
+
+def result(x, p, thr, tail=.05):
+    o, l = bets(x, p, thr), bets(x, p, thr, late=True)
+    if not len(o):
+        return dict(trades=0)
+    lo, hi = boot(o.pnl, o.cost, o.day, tail)
+    return dict(trades=len(o), days=int(o.day.nunique()), net=float(o.pnl.sum()), roi=float(o.pnl.sum() / o.cost.sum()), lo=lo, hi=hi,
+                late_roi=float(l.pnl.sum() / l.cost.sum()) if len(l) else None)
+
+
+def passes(r):
+    return bool(r["trades"] >= 100 and r["lo"] > 0 and (r["late_roi"] or 0) > 0)
+
+
+def score(x, split, primary_tail):
+    """Fit the price step before `split`, score from it on."""
+    scores, rows = [], []
+    for w in WHEN:
+        tr, te = x[(x.when == w) & (x.day < split)], x[(x.when == w) & (x.day >= split)]
+        for kind in KINDS:
+            p = blend(tr, te, kind)
+            s = dict(when=w, kind=kind, **brier(te, p))
+            scores.append(s)
+            print(f"{w} {kind:19s} n={s['n']} events={s['events']} market={s['market']:.4f} ours={s['ours']:.4f} gain={s['gain']:+.2%} [{s['lo']:+.2%},{s['hi']:+.2%}]")
+            for thr in THR:
+                prim = (w, kind, thr) == PRIMARY
+                r = dict(when=w, kind=kind, thr=thr, primary=prim, **result(te, p, thr, primary_tail if prim else .05))
+                rows.append(r)
+                if r["trades"]:
+                    print(f"    >{thr:.2f}{' PRIMARY' if prim else ''} bets={r['trades']} net={r['net']:+.0f} roi={r['roi']:+.1%} [{r['lo']:+.1%},{r['hi']:+.1%}] late {r['late_roi'] or 0:+.1%}")
+    return scores, rows
+
+
+def main(final):
+    if REPORT.exists() and json.loads(REPORT.read_text())["final"]:
+        sys.exit("Already scored. New ideas need new data.")
+    x = panel(END if final else FINAL - dt.timedelta(1))
+    scores, rows = score(x, FINAL if final else SPLIT, .01)
+    out = dict(ts=time.time(), final=final, period="final test" if final else "validation", scores=scores, trades=rows)
+    if final:
+        r = next(r for r in rows if r["primary"])
+        out["passed"] = passes(r)
+        print("FINAL primary passed:", out["passed"])
+    out = json.loads(json.dumps(out), parse_constant=lambda v: None)
+    if final:
+        REPORT.write_text(json.dumps(out, indent=1))
+    (STATE / "weather.json").write_text(json.dumps(out))
+
+
 if __name__ == "__main__":
     DIR.mkdir(exist_ok=True)
-    {"markets": fetch_markets, "highs": fetch_highs, "nbm": fetch_nbm, "quotes": fetch_quotes}[sys.argv[2]]()
+    if sys.argv[1] == "fetch":
+        {"markets": fetch_markets, "highs": fetch_highs, "nbm": fetch_nbm, "quotes": fetch_quotes}[sys.argv[2]]()
+    else:
+        {"validate": lambda: main(False), "final": lambda: main(True)}[sys.argv[1]]()
