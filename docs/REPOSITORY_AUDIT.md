@@ -19,7 +19,9 @@ Scanners: Bandit, Semgrep (security-audit, secrets), Gitleaks 8.30.1, OSV-Scanne
 
 The trading engines (kraken-cli, ccxt, NautilusTrader, freqtrade, Hummingbot, alpaca-mcp-server, jesse) were read at pinned commits on 2026-12-29: see
 [repos/engines.md](repos/engines.md). No sign of malware, but the large ones were only partly read and ccxt was not scanned. None is used.
-The AI-agent repositories from the same list are under review.
+The AI-agent repositories (Anthropic financial services, TradingAgents, LangAlpha, Vibe-Trading, ai-hedge-fund, the 51bodila rules file, claude-trading-skills,
+Kronos, edgartools) were read the same way: see [repos/ai_agents.md](repos/ai_agents.md). None is used. LangAlpha's CVE-2026-109440 has no confirmed fix, so it is
+rejected. The rules file's updater installs a global start-up hook, so it must not be installed.
 
 ## What this project depends on
 Mainstream PyPI packages installed as wheels only, pinned in `requirements.lock`.

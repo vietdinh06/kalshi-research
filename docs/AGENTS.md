@@ -8,6 +8,8 @@ The main agent plans, hands out work, checks results, commits, pushes and talks 
 | trade-verdict (also) | NFL ranking and price history for charts | `kalshiquant/board.py`, `tests/test_board.py` |
 | paper-sim | Two aggressive play-money accounts, NFL and crypto | `kalshiquant/sim.py`, `tests/test_sim.py`, `docs/experiments/sim.md`, `data/sim/`, `data/state/sim.json` |
 | sports-desk | Live play-money signals for NBA, NHL and English soccer | `kalshiquant/sports_desk.py`, `tests/test_sports_desk.py`, `docs/experiments/sports_desk.md`, `reports/sports_frozen.json` |
+| scorecard | Grades every desk's forecasts against Kalshi's price | `kalshiquant/scorecard.py`, `tests/test_scorecard.py`, `data/state/scorecard.json` |
+| test-tools | Look-ahead check and luck test for research | `kalshiquant/luck.py`, `tests/test_luck.py`, `tests/test_lookahead.py` |
 | repo-review (two) | Reads outside repositories for ideas and risks, never runs them | `docs/repos/<group>.md` |
 | dashboard | The website | `web/`, `kalshiquant/server.py`, `tests/test_server.py` |
 | news-signals | News watchlist, sentiment and its test | `kalshiquant/news.py`, `tests/test_news.py`, `docs/experiments/news.md`, `data/news/`, `data/watchlist.json`, `data/state/news.json` |
@@ -105,3 +107,9 @@ A desk module offers `signals() -> {ts, name, rule, note, every, rows: [row...]}
 A desk may trade play money without having passed a test. Its note must say what its test showed. Only a pass plus the audit and approval can make a verdict good.
 
 Weather page data, `data/state/weather.json`: `{ts, note, cities: [{city, station, day, forecast_high, low80, high80, observed_so_far, updated, bins: [{ticker, label, chance, market_chance, bid, ask}], history: [{ts, forecast_high}]}], accuracy}`.
+
+## Scorecard contract
+`desks.py` appends every signal row to `data/live/desk_<name>.jsonl` before the outcome is known, at most once per ticker and `forecast_ts`, whether or not a bet follows.
+`data/state/scorecard.json`: `{ts, desks: {<name>: {forecasts, events, our_error, kalshi_error, advantage, advantage_lo, advantage_hi, bets, roi, roi_lo, roi_hi, move_after: {"5", "15", "60"}, bets_needed, text}}}`
+- Errors are Brier scores on settled forecasts, resampled by event. `advantage` is the share by which our error is below Kalshi's (negative means worse). `move_after` is the average change of the midpoint in our favour, in dollars, that many minutes after a bet.
+- `bets_needed`: rough number of independent bets to detect a true 5% return. `text`: one plain sentence, such as "Too early to tell: 14 of about 2,500 bets".
