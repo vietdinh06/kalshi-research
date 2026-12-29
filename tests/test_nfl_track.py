@@ -33,6 +33,7 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(T, "LOG", tmp_path / "live" / "log.jsonl")
     monkeypatch.setattr(T, "kickoffs", lambda: KICKS)
     monkeypatch.setattr(T, "freshen", lambda: None)
+    monkeypatch.setattr(T, "FREE", 0)  # the free space of the machine running the tests must not matter
     monkeypatch.setattr(T, "forecast", lambda rows: [r | dict(v2=.8, v2_ts=clock[0], inputs_age=60.) for r in rows])
     T.stop.clear()
 
