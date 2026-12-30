@@ -1,26 +1,25 @@
 {
- "passages": 176,
+ "passages": 181,
  "used": "both",
  "methods": {
   "tfidf": {
    "choose": {
     "questions": 20,
-    "mrr": 0.45332156147945624,
+    "mrr": 0.45495448995449,
     "top1": 0.25,
     "top3": 0.6,
-    "top5": 0.75,
+    "top5": 0.8,
     "missed": [
      "How much did the football backtest lose on games it had never seen?",
      "What happens to stake size after losing bets?",
      "How do I start the dashboard?",
-     "How well calibrated are the ethereum chances?",
      "What are the weaknesses of the weather forecast?"
     ]
    },
    "score": {
     "questions": 20,
-    "mrr": 0.39183860679550336,
-    "top1": 0.2,
+    "mrr": 0.36555278477438724,
+    "top1": 0.15,
     "top3": 0.5,
     "top5": 0.65,
     "missed": [
@@ -37,7 +36,7 @@
   "bm25": {
    "choose": {
     "questions": 20,
-    "mrr": 0.4943167701863354,
+    "mrr": 0.4926388888888889,
     "top1": 0.25,
     "top3": 0.7,
     "top5": 0.8,
@@ -50,9 +49,9 @@
    },
    "score": {
     "questions": 20,
-    "mrr": 0.4341324716716654,
+    "mrr": 0.4280346821334905,
     "top1": 0.3,
-    "top3": 0.5,
+    "top3": 0.45,
     "top5": 0.55,
     "missed": [
      "How old are the prices in Kalshi's market list?",
@@ -70,7 +69,7 @@
   "bm25 + headings": {
    "choose": {
     "questions": 20,
-    "mrr": 0.6409239130434783,
+    "mrr": 0.6479166666666667,
     "top1": 0.45,
     "top3": 0.8,
     "top5": 0.85,
@@ -82,9 +81,9 @@
    },
    "score": {
     "questions": 20,
-    "mrr": 0.4460908612109985,
+    "mrr": 0.44180516651104884,
     "top1": 0.3,
-    "top3": 0.5,
+    "top3": 0.45,
     "top5": 0.6,
     "missed": [
      "Did the weather model beat Kalshi the evening before?",
@@ -101,15 +100,15 @@
   "meaning": {
    "choose": {
     "questions": 20,
-    "mrr": 0.7116666666666667,
+    "mrr": 0.6991666666666666,
     "top1": 0.55,
-    "top3": 0.8,
+    "top3": 0.75,
     "top5": 1.0,
     "missed": []
    },
    "score": {
     "questions": 20,
-    "mrr": 0.5770564516129032,
+    "mrr": 0.5769962686567165,
     "top1": 0.4,
     "top3": 0.7,
     "top5": 0.9,
@@ -132,7 +131,7 @@
    },
    "score": {
     "questions": 20,
-    "mrr": 0.5064646464646464,
+    "mrr": 0.49556967984934086,
     "top1": 0.25,
     "top3": 0.7,
     "top5": 0.8,

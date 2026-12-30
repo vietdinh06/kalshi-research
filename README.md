@@ -106,11 +106,11 @@ Reads public feeds, matches stories to tracked teams and coins, labels injuries 
 
 | Search method, 20 scoring questions | Right passage in the top 5 | Mean reciprocal rank |
 |---|--:|--:|
-| TF-IDF | 65% | 0.39 |
+| TF-IDF | 65% | 0.37 |
 | BM25 | 55% | 0.43 |
-| BM25, headings weighted | 60% | 0.45 |
+| BM25, headings weighted | 60% | 0.44 |
 | Embeddings | 90% | 0.58 |
-| **BM25 + embeddings (used)** | 80% | 0.51 |
+| **BM25 + embeddings (used)** | 80% | 0.50 |
 
 - **MCP server:** gives any MCP client, such as Claude Code, five read-only tools: search the documents, list current trade verdicts, check one contract, read a test report, and see play-money results.
 - **LangGraph analyst:** Claude looks things up with the same tools and writes an answer. A checking step then compares every number of 10 or more, every decimal, percentage and dollar amount with what the tools returned. An unsupported number is sent back once, then flagged to the reader. The checker is tested with a stand-in model; answer quality with Claude has not been measured yet.
@@ -126,8 +126,9 @@ Full tables and caveats: [accuracy metrics](docs/METRICS.md) and [assistant desi
 4. **Real costs.** Simulated trades pay the quoted offer plus exact fees.
 5. **Honest ranges.** Intervals resample whole games, days or time blocks, and a luck test counts every variant tried.
 6. **Leak checks.** Automated tests change future data and fail if any past forecast moves.
+7. **No-edge simulation.** The resting-order study is also run on simulated fair prices, where any profit it reports is a scoring error.
 
-The data behind this: 2.8 million price candles, 56,538 priced NFL contracts and 8,710 crypto windows.
+The data behind this: 2.8 million price candles, 56,538 priced NFL contracts, 8,710 crypto windows and 7.6 million public trades.
 
 ## Dashboard
 
@@ -200,6 +201,7 @@ Run each with `.venv/bin/python -m`.
 | `kalshiquant.record` / `record stop` | Records order books for later tests |
 | `kalshiquant.crypto_live run` / `stop` | Logs crypto forecasts before each result is known |
 | `kalshiquant.metrics` | Recalculates the accuracy figures |
+| `kalshiquant.maker fetch` / `check` / `final` | Studies resting orders on public trades, with cells re-chosen weekly from settled markets only |
 | `kalshiquant.explain` | Recalculates which inputs drive the NFL forecasts |
 
 Background programs do not restart after a reboot.

@@ -15,6 +15,7 @@ Each market family follows the same path: download, build features from earlier 
 | Crypto price levels | `crypto_levels` | Volatility formula for hourly and 5 PM strikes |
 | Weather | `weather`, `weather_v2` | Public temperature forecasts and their past misses, blended with Kalshi's price |
 | Gas prices | `economics` | Fuel prices, blended with Kalshi's price |
+| Resting orders | `maker` | Learns weekly, from settled markets, where resting orders have paid, with shrinkage toward the overall average; no forecast |
 | Contradictory prices | `consistency` | Compares related contracts; no forecast |
 
 For the NFL, `ingest` downloads contracts and prices, `dataset` joins the quote one hour before kickoff to the forecast and the result, and `evaluate` does the scoring.

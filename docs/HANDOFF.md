@@ -43,7 +43,7 @@ Working notes that carry decisions and next steps between development sessions. 
 - Data sources: recent Coinbase candles are cached for 5 minutes per address and can be partial, so the crypto levels desk builds the last 3 minutes from trades. Iowa Environmental Mesonet stops answering for minutes after several full downloads in an hour: do not work around it or rehearse weather repeatedly.
 - Reserved, never score early: NFL 2026 week 10 on (already used once), crypto windows from 2026-12-16, weather 2026-10-01 to 12-28.
 - Status 2026-12-30 14:45 CST: all eight programs running, GitHub checks passing for 43acb1a. The first weather version 2 download finished at 14:04 with no errors, covering 20 cities. No good trades.
-- In progress 2026-12-30: self-tuning maker rule (`kalshiquant/maker.py`, plan in `docs/EXPERIMENT_LOG.md`). Order: `maker fetch` (resumes where it stopped, log `data/state/maker.log`), `maker check` (August), fix pipeline bugs only, have the results-auditor review it, then `maker final` once (September and October). Write results in the experiment log whichever way they come out.
+- Self-tuning maker rule (`kalshiquant/maker.py`): audited, scored once on 2026-12-30, **not passed**. Worst-case fills +4.5% (-1.4% to +10.3%), first in line +7.2% (+3.9% to +10.4%), which is a ceiling. Taking the price lost 3.7% over all bets. Its September and October 2026 data is used up. Lead worth following: learned resting orders on player props and game lines during play, tested on live order books.
 - The first weather version 2 evening forecast (2026-12-30 15:00 CST) saved 120 contracts in 20 cities with all eight sources.
 
 ## Running in the background

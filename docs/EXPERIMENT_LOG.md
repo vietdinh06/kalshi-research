@@ -302,3 +302,17 @@ An independent audit reproduced every August number above and found these faults
 | Taker with fees | 25 | -3.8% | -4.2% (-4.9% to -3.6%) |
 
 - August gives no evidence that the primary rule works. The final is scored anyway, once, unchanged.
+
+### Self-tuning maker rule: final test, 2026-09-01 to 10-31, scored once on 2026-12-30: not passed
+| Variant | Bets | Return (95% range) | Luck, three variants counted | All cells, no choosing |
+|---|---|---|---|---|
+| **Maker, worst case (primary)** | 2,086 | +4.5% (-1.4% to +10.3%) | 37% | -1.0% (-1.7% to -0.3%) |
+| Maker, first in line (a ceiling) | 7,635 | +7.2% (+3.9% to +10.4%) | 2.7% | +2.1% (+1.5% to +2.8%) |
+| Taker with fees | 199 | -4.3% (-7.6% to -0.9%) | 99.9% | -3.7% (-4.3% to -3.0%) |
+
+- **Not passed.** The primary range includes zero and luck explains it 37% of the time. In August the same rule lost 3.9%.
+- The first-in-line figure cannot count as an edge: it assumes the best place in the queue, and the audit showed later fills earning less.
+- What it does show: choosing cells from past results beat not choosing, in the worst case (+4.5% against -1.0%) and first in line (+7.2% against +2.1%).
+  The gain came from baseball. The coin families lost or were flat in the worst case.
+- Next: whether a real order would be filled can only be learned from live order books. Baseball is out of season, so any follow-up needs markets that
+  are trading now, a new plan and new data. September and October 2026 of these families are used up.
