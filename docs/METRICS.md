@@ -1,4 +1,4 @@
-# Accuracy metrics, 2026-12-29
+# Accuracy metrics, 2026-12-30
 
 Rerun with `.venv/bin/python -m kalshiquant.metrics`. Output: `reports/metrics.json`. Every forecast was made by a model fitted only on earlier games or windows.
 Brackets are 95% ranges, resampled by NFL week or by 6-hour block.
@@ -59,6 +59,21 @@ Endings: `_s` and `_l` are shorter and longer recent averages, `_1` is the last 
 
 ## Retuned crypto formula, December 6 to 15
 AUC 0.863 for Bitcoin and 0.873 for Ethereum, on 4,750 forecasts each. The old formula scored the same to three decimals on those days, so this is an easier period, not a better model.
+
+## Daily high temperature, 20 cities, validation 2026-07-01 to 09-30
+Lower is better. Ranges are 95%, from resampling days. Version 1 had been checked on these days before, so this is not a held-out test. Version 2 was chosen on April to June. Figures are for the running model, fitted without NAM guidance, which NOAA ended in November.
+
+| | Evening before | Morning of |
+|---|--:|--:|
+| Contracts, sampled days | 1,708, 31 | 1,355, 30 |
+| Brier score, version 1 | 0.1359 | 0.1573 |
+| Brier score, version 2 | 0.1302 | 0.1442 |
+| Brier score, Kalshi's midpoint | 0.1235 | 0.1343 |
+| Version 2 against version 1 | 4.2% better (1.7 to 6.6) | 8.4% better (4.9 to 11.8) |
+| Version 2 against Kalshi | 5.5% worse (2.1 to 9.0) | 7.3% worse (1.6 to 13.4) |
+| Typical miss, version 1 to version 2 | 1.86 to 1.69°F | 1.68 to 1.39°F |
+
+All 16 variants: `docs/experiments/weather_v2.md`.
 
 ## Limits
 - These measure forecasts, not profit. No model has beaten Kalshi's price, and no strategy has passed its profit test. The lower bar for calling a trade good does not change that.

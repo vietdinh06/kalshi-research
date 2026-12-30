@@ -245,3 +245,8 @@ Describes already-scored periods only; selects nothing. Old figures reproduced e
 - Adds the European model, local National Weather Service forecasts, NOAA station guidance, three global models and same-day station readings to version 1's single source.
   16 variants, chosen on 2026-04-01 to 06-30, validated on 2026-07-01 to 09-30 (days version 1 has already seen). Version 1's final period is not used.
 - The fair test is a live log beside version 1 and Kalshi, judged once after 60 market days. No bets. Full plan: `docs/experiments/weather_v2.md`.
+- **Result:** all sources together won the tuning, plus station readings in the morning. On the validation contracts version 2's Brier score was better than version 1's by 4.7% (evening)
+  and 8.0% (morning), and **still worse than Kalshi's midpoint by 4.9% (1.6% to 8.1%) and 7.8% (1.8% to 14.1%)**. No edge. NOAA's hourly guidance and the European model helped most;
+  the local office forecasts and older guidance added almost nothing beyond the others. No bets were scored, so there is no luck figure; 16 variants were tried.
+- **Refitted before any live row:** NOAA ended NAM guidance on 2026-11-03. The running model is fitted without it, same variants and dates: 4.2% and 8.4% better than version 1, 5.5% and 7.3% worse than Kalshi.
+- **Fixed before scoring:** about 1% of local office highs were read onto the wrong day.

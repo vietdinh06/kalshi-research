@@ -80,8 +80,19 @@ Research and live use are kept apart. Each rule is scored once on held-out data,
 - **Metrics, 15-minute direction:** AUC 0.853 for Bitcoin and 0.856 for Ethereum on 12,511 forecasts, against 0.863 and 0.867 for Kalshi's price. Average calibration gap: 2.0 and 2.3 points.
 
 ### Weather
-- **Model:** NOAA's National Blend forecast for 20 cities, corrected for each station's recent misses with ridge regression. Past misses give the chance of each temperature range.
-- **Metrics:** typical miss of about 2.6°F the evening before. Brier score 0.146, against 0.113 for Kalshi's price (lower is better).
+- **Version 1:** NOAA's National Blend forecast for 20 cities, corrected for each station's recent misses with ridge regression. Past misses give the chance of each temperature range.
+- **Version 2:** adds the European model (ECMWF), local National Weather Service office forecasts, NOAA station guidance, and the German, Canadian and US global models. In the morning it also reads that day's station temperatures, so a high already reached becomes a floor. Ridge regression weighs each source.
+- **Training:** every source counts only from the time it was published. 16 combinations were compared on April to June, and the chosen one was then checked on July to September.
+- **Metrics on July to September,** days that version 1 had already been checked on. Lower is better:
+
+| | Version 1 | Version 2 | Kalshi's price |
+|---|--:|--:|--:|
+| Evening before: Brier score, 1,708 contracts | 0.136 | 0.130 | 0.123 |
+| Morning of: Brier score, 1,355 contracts | 0.157 | 0.144 | 0.134 |
+| Evening before: typical miss | 1.86°F | 1.69°F | |
+| Morning of: typical miss | 1.68°F | 1.39°F | |
+
+- **Live test:** version 2 is logged beside version 1 and Kalshi's price, and will be judged once after 60 days of markets. It places no bets.
 
 ### Other sports and gas prices
 - **Other sports:** logistic recalibration of the market price for NBA, NHL, college basketball and soccer.
@@ -95,11 +106,11 @@ Reads public feeds, matches stories to tracked teams and coins, labels injuries 
 
 | Search method, 20 scoring questions | Right passage in the top 5 | Mean reciprocal rank |
 |---|--:|--:|
-| TF-IDF | 65% | 0.43 |
+| TF-IDF | 65% | 0.39 |
 | BM25 | 55% | 0.43 |
-| BM25, headings weighted | 70% | 0.46 |
+| BM25, headings weighted | 60% | 0.45 |
 | Embeddings | 90% | 0.58 |
-| **BM25 + embeddings (used)** | 85% | 0.54 |
+| **BM25 + embeddings (used)** | 80% | 0.51 |
 
 - **MCP server:** gives any MCP client, such as Claude Code, five read-only tools: search the documents, list current trade verdicts, check one contract, read a test report, and see play-money results.
 - **LangGraph analyst:** Claude looks things up with the same tools and writes an answer. A checking step then compares every number of 10 or more, every decimal, percentage and dollar amount with what the tools returned. An unsupported number is sent back once, then flagged to the reader. The checker is tested with a stand-in model; answer quality with Claude has not been measured yet.
@@ -184,6 +195,7 @@ Run each with `.venv/bin/python -m`.
 | `kalshiquant.desks run` / `stop` | Runs the play-money accounts, which bet without having passed a test |
 | `kalshiquant.scorecard once` | Grades every forecast against Kalshi's price |
 | `kalshiquant.nfl_track run` / `stop` | Logs old, new and Kalshi NFL chances before each kickoff |
+| `kalshiquant.weather_v2 run` / `stop` | Logs old, new and Kalshi temperature chances twice a day |
 | `kalshiquant.news run` / `stop` | Collects and scores news |
 | `kalshiquant.record` / `record stop` | Records order books for later tests |
 | `kalshiquant.crypto_live run` / `stop` | Logs crypto forecasts before each result is known |

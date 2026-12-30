@@ -38,7 +38,7 @@ Working notes that carry decisions and next steps between development sessions. 
 - Twenty outside repositories were reviewed for ideas (`docs/repos/`), none used. The scorecard, luck test and look-ahead check are our own code.
 - AI assistant (`kalshiquant/ai/`, `.venv-ai`, design in `docs/experiments/ai.md`): document search, MCP server (`.mcp.json`) and LangGraph analyst. The analyst has never been run against the real Claude API; each question is billed, so ask the owner first. After editing indexed documents, rerun `kalshiquant.ai.search eval` and update the README table.
 - README style, owner's choice: explain how things are built, the methods and their metrics. No table of betting results; those stay in the experiment log. This replaces the "results table" mentioned in `CLAUDE.md`.
-- Weather version 2 (more forecast sources) is in progress. Weather.com is not used: its terms bar automated copying and machine-learning use without written permission.
+- Weather version 2 (`weather_v2`, `docs/experiments/weather_v2.md`) is frozen in `reports/weather_v2.json`: better than version 1 by 4.2% (evening) and 8.4% (morning) on validation, still worse than Kalshi by 5.5% and 7.3%. Fitted without NAM guidance, which NOAA ended on 2026-11-03. Used for no bets. Its live log is judged once after 60 market days. Do not edit `weather_v2.py`: its hash marks every logged row. Weather.com is not used: its terms bar automated copying and machine-learning use without written permission.
 - Development tools and why each was accepted or refused: `docs/TOOLING_REVIEW.md`.
 
 ## Running in the background
@@ -48,10 +48,11 @@ Working notes that carry decisions and next steps between development sessions. 
 - `kalshiquant.desks run`: six play-money accounts; NFL and crypto started 2026-12-29 12:55, under the old `sim run`. `data/sim/*.jsonl` is the record; never edit it.
 - `kalshiquant.nfl_track run`: NFL side-by-side log, first snapshot 2026-12-30 19:15 CST. Needs `verdict run`.
 - `kalshiquant.news run`: news reader, started 2026-12-29. Its one test is judged once at 150 games (`docs/experiments/news.md`). FinBERT's license is non-commercial.
+- `kalshiquant.weather_v2 run`: temperature log for versions 1, 2 and Kalshi, `data/live/weather_v2.jsonl`.
 - `kalshiquant.server`: dashboard. None of these restart after a reboot. Commands are in `CLAUDE.md`; logs are in `data/state/*.log`.
 
 ## Next steps
-1. Check that all seven are running. If not, restart them with `nohup ... >> data/state/<name>.log 2>&1 &`.
+1. Check that all eight are running. If not, restart them with `nohup ... >> data/state/<name>.log 2>&1 &`.
 2. About 2027-01-12: write the resting-order plan in the experiment log, then test it on the recordings plus public trades.
    The 3-second book recordings cannot give an exact queue position, so score a worst and a best case, let only the worst case pass, and drop block trades (`docs/repos/engines.md`).
 3. Crypto forward test: judge once per coin at 1,000 bets. At 1,000 bets only a true edge of about 8-9% is reliably detectable, so a miss does not prove there is none. Do not change `reports/crypto_frozen.json`.

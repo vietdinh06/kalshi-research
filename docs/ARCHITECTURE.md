@@ -13,7 +13,7 @@ Each market family follows the same path: download, build features from earlier 
 | Other sports | `sports` | Corrects Kalshi's price for bias seen in earlier games |
 | Crypto, 15 minutes | `crypto`, `crypto_v2` | Volatility formula, optionally blended with Kalshi's price and recent momentum |
 | Crypto price levels | `crypto_levels` | Volatility formula for hourly and 5 PM strikes |
-| Weather | `weather` | Public temperature forecasts and their past misses, blended with Kalshi's price |
+| Weather | `weather`, `weather_v2` | Public temperature forecasts and their past misses, blended with Kalshi's price |
 | Gas prices | `economics` | Fuel prices, blended with Kalshi's price |
 | Contradictory prices | `consistency` | Compares related contracts; no forecast |
 
