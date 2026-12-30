@@ -29,8 +29,27 @@ The formula was fixed before this period. Decisions at minutes 2, 5, 8, 11 and 1
 | Brier error against the Kalshi price | 3.5% higher (0.0 to 9.4) | 4.3% higher (0.1 to 11.7) |
 | Right side: ours / side it is on now / Kalshi | 76.9% / 77.1% / 77.7% | 76.3% / 76.8% / 77.4% |
 
+## Retuned NFL model (version 2), 2025 to 2026 week 9
+Scored only on games that played no part in building it. Same player-games for all three columns.
+
+| Stat | Player-games | Version 2 miss | Old model | Baseline | Lower than baseline | Lower than old |
+|---|--:|--:|--:|--:|--:|--:|
+| Passing yards, starting quarterbacks | 825 | 58.5 | 62.6 | 63.7 | 8.1% (5.1 to 11.2) | 6.6% (3.8 to 9.5) |
+| Rushing yards | 7,453 | 7.98 | 8.10 | 8.49 | 6.0% (4.7 to 7.4) | 1.5% (0.6 to 2.2) |
+| Receptions | 9,009 | 1.15 | 1.16 | 1.20 | 4.5% (3.7 to 5.3) | 1.2% (0.7 to 1.8) |
+| Receiving yards | 9,009 | 14.76 | 14.91 | 15.36 | 3.9% (3.2 to 4.7) | 1.0% (0.4 to 1.6) |
+
+Counting backup quarterbacks, passing yards look 21.9% better than the baseline. Do not quote that: version 2 is told who starts and the baseline is not.
+
+- **Winners, 419 games:** version 2 63.7%, old ratings 61.3%, home team 52.3%, closing sportsbook line 66.8%.
+- **Chances on 18,322 Kalshi contracts, one hour before kickoff:** AUC 0.776 against Kalshi's 0.791. Brier error 0.8% lower than the old model (0.2 to 1.4) and 3.2% higher than Kalshi (2.3 to 4.1). Calibration gap 1.4 points.
+
+## Retuned crypto formula, December 6 to 15
+AUC 0.863 for Bitcoin and 0.873 for Ethereum, on 4,750 forecasts each. The old formula scored the same to three decimals on those days, so this is an easier period, not a better model.
+
 ## Limits
-- These measure forecasts, not profit. No model has beaten Kalshi's price, and no strategy has passed its profit test.
-- The player model uses the closing sportsbook line as an input, which comes slightly later than a bet an hour before kickoff.
+- These measure forecasts, not profit. No model has beaten Kalshi's price, and no strategy has passed its profit test. The lower bar for calling a trade good does not change that.
+- Version 2 uses the real starting quarterback, which is public about 90 minutes before kickoff.
+- The first player model uses the closing sportsbook line as an input, which comes slightly later than a bet an hour before kickoff.
 - The crypto period includes the Coinbase gap described in the experiment log.
 - These periods were seen before this page was written, so the figures describe the models and are not a new test.

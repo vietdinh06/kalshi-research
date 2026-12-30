@@ -2,7 +2,7 @@
 
 Tests whether public data can beat [Kalshi](https://kalshi.com) prices after fees, and shows the results on a local website. It uses paper money only and contains no code that can place an order.
 
-**Status on 2026-12-29: no proven edge, so no trade is rated good.**
+**Status on 2026-12-29: no proven edge.** Three market types made money in testing and can now be rated good, each marked "not proven": Bitcoin 15-minute, NFL receiving yards and NBA spreads.
 
 ## Results so far
 
@@ -20,7 +20,7 @@ Every test sets its rules first, then scores held-out data once, using real bid 
 
 We also scanned about 148,000 open Kalshi markets, 25 times over 80 minutes, for prices that contradict each other. None left a profit after fees.
 
-A result passes only if its whole range is above zero. Ranges are 95% for sports, 97.5% for the 15-minute markets and 99% for price levels, gas and temperatures. The temperature rule almost never found a bet, so its return says little. Betting our weather model alone lost 10.8% over 1,776 evening bets.
+A result passes only if its whole range is above zero. That is stricter than the bar for calling a trade good, explained below. Ranges are 95% for sports, 97.5% for the 15-minute markets and 99% for price levels, gas and temperatures. The temperature rule almost never found a bet, so its return says little. Betting our weather model alone lost 10.8% over 1,776 evening bets.
 
 A retuned NFL model was more accurate than the old one in all seven market types on held-out games, clearly so for total points. Kalshi's price was still more accurate in all seven, so it is not an edge. Details: [NFL version 2](docs/experiments/nfl_v2.md).
 
@@ -44,8 +44,8 @@ Trade verdicts and crypto forecasts use live order-book prices. NFL prices refre
 
 What the verdicts mean:
 
-- **Good:** the market type passed its test, an independent check approved it, and this price still leaves an edge after fees. A good trade can still lose.
-- **Unproven:** a formula likes it, but that formula has not beaten Kalshi. Not a reason to bet.
+- **Good:** the market type's formula made money on at least 100 held-out bets and in every extra check recorded, and the live price still shows the tested edge after fees. Unless the whole range was above zero, it is marked "not proven": these are the best few of about 30 rules tried, so luck could explain them.
+- **Unproven:** a formula likes it, but that formula lost money in testing, or a risk limit blocks the trade. Not a reason to bet.
 - **Bad:** expected to lose money after fees.
 - **Unknown:** the price is old or data is missing.
 

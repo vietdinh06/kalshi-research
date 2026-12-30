@@ -1,7 +1,9 @@
 """Says whether a trade is good, unproven or bad. Research only: it reads public prices and never trades.
 python -m kalshiquant.verdict check TICKER yes|no [PRICE] | once | run | stop
 
-Pass or fail comes from the files in reports/. When evidence is missing the answer is never good."""
+The bar for good, lowered at the user's request on 2026-12-29: the market type's rule made money on at least 100 held-out bets and in every
+extra check its report recorded, and this price shows the tested edge right now. That is not proof, so `proven` says whether the older bar is met too:
+the whole held-out range above zero and an independent check. When evidence is missing the answer is never good."""
 import hashlib, json, math, os, re, signal, subprocess, sys, threading, time
 from datetime import datetime
 from pathlib import Path
@@ -15,7 +17,7 @@ from .kalshi import PUBLIC, Kalshi
 from .risk import Limits, size
 
 REPORTS, OPPS, PAPER = ROOT / "reports", STATE / "opportunities.json", STATE / "paper.json"
-VIEW, FORECASTS = STATE / "crypto_live.json", DATA / "live" / "crypto_forecasts.jsonl"
+VIEW, FORECASTS, SPORTS = STATE / "crypto_live.json", DATA / "live" / "crypto_forecasts.jsonl", STATE / "desk_sports.json"
 OUT, LOG, PID, QUOTES = STATE / "verdicts.json", DATA / "live" / "verdicts.jsonl", STATE / "verdict.pid", STATE / "nfl_quotes.json"
 TICKER = re.compile(r"[A-Z0-9]{2,40}(-[A-Z0-9.]{1,60}){1,6}")
 LEAGUE = re.compile(r"KX(NFL|NBA|NHL|NCAAMB|NCAAWB|NCAAF|EPL|UCL)")
@@ -24,7 +26,8 @@ FIRE_S, SLIP = 30, .01                      # a crypto signal is current this lo
 FORECAST_S, KICK_S, DRIFT = 45 * 60, 3 * 3600, .03  # an NFL forecast is void if older, further from kickoff or if the midpoint has moved more
 CYCLE_S, LIST_S, BATCH = 80, 600, 100       # every NFL order book is read about this often, open contracts are listed this often, books per request
 SCAN_S, SCAN_MAX, TICK = 1800, 900, 10
-PER_HOUR, CHECKS, MIN_BETS = 3, 5, 100      # alerts an hour, live re-checks a tick, fewest held-out bets that can count as a pass
+SPORT_S = 600                               # a sports signal counts for the 10 minutes after its decision time, one hour before the start
+PER_HOUR, CHECKS, MIN_BETS = 3, 5, 100      # alerts an hour, live re-checks a tick, fewest held-out bets a good trade may rest on
 NO_BOOK = "The live order book could not be read, so there is no current price."
 PENDING = "No call yet: the price still needs a live check."
 stop = threading.Event()
@@ -123,12 +126,13 @@ UNREAD = "Test results for this market type could not be read, so it counts as n
 
 
 def standing(series):
-    """How a market type did in testing: ok (the report shows a sound pass), approved (independently checked too), thr, text."""
+    """How a market type did in testing. ok: the report shows a sound pass. approved: independently checked too. good: clears the lower bar,
+    so its trades may be called good. Also thr, kind (the tested formula) and text."""
     pct = lambda x: f"{100 * x:+.1f}%"
     coin = next((k for k, s in COINS.items() if s == series), None)
     file = "results.json" if series.startswith("KXNFL") else "crypto.json" if coin else "sports.json"
     sha, obj = cached(REPORTS / file, lambda b: (hashlib.sha256(b).hexdigest(), json.loads(b)), (None, None), "hashed")
-    no = lambda text: dict(ok=False, approved=False, thr=None, text=text)
+    no = lambda text: dict(ok=False, approved=False, good=False, thr=None, kind=None, text=text)
     if not isinstance(obj, dict):
         return no(UNREAD)
     if file == "sports.json":
@@ -141,7 +145,7 @@ def standing(series):
         if x and x.get("trades") == 0 and num(x.get("n")):
             return no(f"Did not pass: the simulated test found no bet worth its fees in {x['n']} held-out contracts.")
         # `strict` is this report's own harder limit, already split over all its market types.
-        r = x and dict(x, thr=.01, more=num(x.get("strict")) and x["strict"] > 0, final=True)
+        r = x and dict(x, thr=.01, more=num(x.get("strict")) and x["strict"] > 0, lean=True, final=True)
         n, roi, lo, hi = ((r or {}).get(k) for k in ("trades", "roi", "lo", "hi"))
     else:
         chosen = obj.get("chosen")
@@ -151,7 +155,8 @@ def standing(series):
         if x is not None and not isinstance(x, dict):
             return no(UNREAD)
         # The crypto plan also needed a profit when filled one minute late.
-        r = x and dict(x, more=not coin or (num(x.get("late_roi")) and x["late_roi"] > 0), final=obj.get("final"))
+        late = not coin or (num(x.get("late_roi")) and x["late_roi"] > 0) if x else False
+        r = x and dict(x, more=late, lean=late and num(x.get("val_roi")) and x["val_roi"] > 0, final=obj.get("final"))
         n, roi, lo, hi = (r or {}).get("test_n", (r or {}).get("test_trades")), *((r or {}).get(f"test_{k}") for k in ("roi", "lo", "hi"))
     if not r:
         for p in sorted(REPORTS.glob("*.json")):
@@ -162,21 +167,18 @@ def standing(series):
         return no(UNREAD)
     least = max(MIN_BETS, r["min_bets"] if num(r.get("min_bets")) else 0)
     claims = r["final"] is True and r.get("passed") is True
-    ok = bool(claims and num(r.get("thr")) and 0 < r["thr"] < 1 and lo > 0 and n >= least and r["more"])
+    sound = r["final"] is True and num(r.get("thr")) and 0 < r["thr"] < 1 and n >= least
+    ok = bool(sound and claims and lo > 0 and r["more"])
+    good = ok or bool(sound and roi > 0 and r["lean"])
     ap = load(REPORTS / "approved.json").get("approved")
     approved = ok and isinstance(ap, list) and any(
         isinstance(a, dict) and Path(str(a.get("report"))).name == file and a.get("sha256") == sha and a.get("type") == series
         and isinstance(a.get("by"), str) and bool(a["by"].strip()) and bool(a.get("ts")) for a in ap)
-    text = f"{'Passed' if ok else 'Did not pass'}: {n} simulated held-out bets returned {pct(roi)} after fees ({pct(lo)} to {pct(hi)})."
-    if claims and not ok:
+    text = f"{'Passed' if ok else 'Promising, not proven' if good else 'Did not pass'}: {n} simulated held-out bets returned {pct(roi)} after fees ({pct(lo)} to {pct(hi)})."
+    if claims and not good:
         text = "The report says this type passed, but it does not meet our minimums, so it counts as not passed."
-    return dict(ok=ok, approved=approved, thr=r["thr"] if ok else None, text=text + (" An independent check is still needed." if ok and not approved else ""))
-
-
-def evidence(series):
-    """(may be called good, threshold, sentence)."""
-    s = standing(series)
-    return s["approved"], s["thr"], s["text"]
+    text += " An independent check is still needed." if ok and not approved else " It is among the best of about 30 rules tried, so it could be luck." if good and not ok else ""
+    return dict(ok=ok, approved=approved, good=good, thr=r["thr"] if good else None, kind=r.get("kind"), text=text)
 
 
 # ---------- our forecasts ----------
@@ -217,7 +219,23 @@ def nfl_model(x, now):
     """A scan row as a forecast. `seen` holds the prices the scan saw, because the edge must exist there as well as now."""
     why = "our forecast is out of date" if not 0 <= now - opps_ts() <= FORECAST_S else \
         "the rule was only tested shortly before kickoff" if not 0 < x["kick_ts"] - now <= KICK_S else None
-    return dict(p=x["fair"], side=None, seen=dict(yes=x["ask"], no=1 - x["bid"]), mid=(x["bid"] + x["ask"]) / 2, spread=.10, why=why)
+    st = standing(x["ticker"].split("-")[0])
+    # The scan's `fair` is the Kalshi midpoint until a type fully passes. The lower bar rests on the tested formula, which must then be the model alone.
+    p = x.get("model") if st["good"] and not st["ok"] and st["kind"] == "model alone" else x["fair"]
+    return dict(p=p, side=None, seen=dict(yes=x["ask"], no=1 - x["bid"]), mid=(x["bid"] + x["ask"]) / 2, spread=.10, why=why)
+
+
+def sports_rows():
+    """The sports desk's latest signals for types that clear the bar, with usable numbers."""
+    rows = load(SPORTS).get("rows")
+    ok = lambda x: isinstance(x, dict) and TICKER.fullmatch(str(x.get("ticker"))) and all(num(x.get(k)) for k in ("chance", "bid", "ask", "quote_ts", "starts"))
+    return [x for x in rows if ok(x) and standing(x["ticker"].split("-")[0])["good"]] if isinstance(rows, list) else []
+
+
+def sports_model(x, now):
+    """The chance is Kalshi's own price adjusted for a past bias, so it is void once that price moves by more than a cent."""
+    why = None if 0 <= now - x["quote_ts"] <= SPORT_S and 3600 - SPORT_S <= x["starts"] - now <= 3600 else "the rule was only tested one hour before the start"
+    return dict(p=x["chance"], side=None, seen=dict(yes=x["ask"], no=1 - x["bid"]), mid=(x["bid"] + x["ask"]) / 2, spread=.10, why=why, tight=True)
 
 
 def model(ticker, series, now):
@@ -232,8 +250,10 @@ def model(ticker, series, now):
             return signal_model(f)
         t = time.strftime("%-I:%M %p", time.localtime(f["row"]["ts"]))
         return dict(p=None, note=f"the test rule already made its one bet here, {f['side'].upper()} at {c(f['price'])} at {t}")
-    x = next((x for x in opp_rows() if x["ticker"] == ticker), None)
-    return nfl_model(x, now) if x else dict(p=None)
+    if x := next((x for x in opp_rows() if x["ticker"] == ticker), None):
+        return nfl_model(x, now)
+    x = next((x for x in sports_rows() if x["ticker"] == ticker), None)
+    return sports_model(x, now) if x else dict(p=None)
 
 
 # ---------- saved calls and limits ----------
@@ -311,7 +331,7 @@ def judge(ticker, title, group, side, q, price=None, now=None, m=None, live=Fals
     now, series = now or time.time(), ticker.split("-")[0]
     m = m if m is not None else model(ticker, series, now)
     st = standing(series)
-    row = dict(ticker=ticker, title=clean(title), group=group, side=side, price=price, qty=1, fair=None, fee=None, ev=None, ev_pct=None,
+    row = dict(ticker=ticker, title=clean(title), group=group, side=side, price=price, qty=1, fair=None, fee=None, ev=None, ev_pct=None, proven=st["approved"],
                verdict="unknown", reason="", evidence=st["text"], max_stake=0.0, ts=q.get("ts"), closes=q.get("closes"))
 
     def end(v, why):
@@ -342,18 +362,20 @@ def judge(ticker, title, group, side, q, price=None, now=None, m=None, live=Fals
 
     raw = lambda p, at: p - at - .07 * fees["mult"] * at * (1 - at)  # the tested rules use the fee before rounding
     p, note, crypto = m.get("p"), m.get("note"), series in COINS.values()
-    # A type that failed has no better estimate than the midpoint, except to show what the frozen crypto rule is doing.
-    if num(p) and 0 < p < 1 and not rests and m.get("side") in (None, side) and (st["ok"] or crypto):
+    # Unless a type fully passed, the midpoint is the better estimate, except where its tested rule would bet right now.
+    if num(p) and 0 < p < 1 and not rests and m.get("side") in (None, side) and (st["good"] or crypto):
         p, seen = p if side == "yes" else 1 - p, m["seen"][side]
-        bar = st["thr"] if st["ok"] else RULE[next(k for k, s in COINS.items() if s == series)][1]
-        moved = max(abs(offer - seen), abs(price - seen)) > SLIP + 1e-9 if crypto else abs((bid + ask) / 2 - m["mid"]) > DRIFT + 1e-9
+        bar = st["thr"] if st["good"] else RULE[next(k for k, s in COINS.items() if s == series)][1]
+        moved = max(abs(offer - seen), abs(price - seen)) > SLIP + 1e-9 if crypto or m.get("tight") else abs((bid + ask) / 2 - m["mid"]) > DRIFT + 1e-9
         met = crypto and abs(price - seen) < 1e-6  # at its own price a logged signal has already met the rule
         edge = .03 <= price <= .97 and ask - bid <= m["spread"] + 1e-9 and (met or raw(p, price) > bar + 1e-12)
+        before = crypto or raw(p, seen) > bar + 1e-12  # the edge must have been there when we forecast, not only after the price moved
+        go = edge and before and not moved and not m.get("why")
         if not st["ok"]:
-            if edge and not moved:
+            if go and not st["good"]:
                 e = value(p)
                 return end("unproven", f"The test rule would bet here and make {c(e)} a contract after fees if our estimate is right, but it has not passed its test, so treat this as a guess.")
-            note = f"the test rule liked {side.upper()} at {c(seen)}, but the price has moved since" if moved else "the test rule no longer sees enough edge here"
+            note = m.get("why") or (f"the test rule liked {side.upper()} at {c(seen)}, but the price has moved since" if moved else "the test rule does not see enough edge here")
         else:
             e = value(p)
             if raw(p, price) <= 0:
@@ -362,10 +384,10 @@ def judge(ticker, title, group, side, q, price=None, now=None, m=None, live=Fals
                 return end("unknown", f"No call: {m.get('why') or 'the price has moved since our forecast'}.")
             if not edge:
                 return end("unproven", f"It looks cheap, but not by enough for our test to cover it (more than {c(bar)} after fees, priced 3¢ to 97¢, narrow spread).")
-            if not crypto and raw(p, seen) <= bar + 1e-12:
+            if not before:
                 return end("unproven", "The edge only appeared after the price moved, and our test never covered that.")
-            if not st["approved"]:
-                return end("unproven", "This market type passed its test, but the result still awaits an independent check.")
+        if go:
+            e = value(p)
             if calls is None:
                 h = history()
                 if h is None:
@@ -386,7 +408,8 @@ def judge(ticker, title, group, side, q, price=None, now=None, m=None, live=Fals
             if not live or now - q["ts"] > GOOD_S:
                 return end("unknown", PENDING)
             row["max_stake"] = usd
-            return end("good", f"Expected to make {c(e)} a contract after fees if our estimate is right, and this market type passed its test.")
+            how = "This market type passed its test" + ("." if st["approved"] else ", but nobody has checked that independently yet.") if st["ok"] else "Not proven: this formula made money in testing, but that could have been luck."
+            return end("good", f"Expected to make {c(e)} a contract after fees if our estimate is right. {how}")
     e, note = value(mid), f"; {note}" if note else ""
     if rests:  # it may never fill, and a fill would itself be news, so no gain is shown
         row.update(ev=None, ev_pct=None)
@@ -490,7 +513,7 @@ def notify(row):
     script = ("on run argv", "display notification (item 2 of argv) with title (item 1 of argv)", "end run")
     body = f"{row['side'].upper()} at {c(row['price'])}, risk at most ${math.floor(row['max_stake'] * 100 + 1e-6) / 100:.2f}: {row['title']}"
     try:
-        subprocess.run(["/usr/bin/osascript", *(x for s in script for x in ("-e", s)), "Kalshi: good trade", body], timeout=5, check=False, capture_output=True)
+        subprocess.run(["/usr/bin/osascript", *(x for s in script for x in ("-e", s)), "Kalshi: good trade" if row.get("proven") else "Kalshi: good trade, not proven", body], timeout=5, check=False, capture_output=True)
     except (OSError, subprocess.TimeoutExpired) as e:
         print(time.strftime("%F %T"), "alert", type(e).__name__, flush=True)
 
@@ -564,8 +587,8 @@ class Board:
         name = lambda coin, x: f"{coin} 15 min: ends at or above ${x['strike']:,.2f}, closes {time.strftime('%-I:%M %p', time.localtime(x['close']))}"
         for t, f in fires().items():
             x, series = f["row"], COINS[f["row"]["coin"]]
-            # The frozen rule's bets go on the record at the price it saw. An approved rule is recorded only from a live quote, in tick().
-            if f["bet"] and (t,) not in calls and not standing(series)["approved"]:
+            # A failed rule's bets go on the record at the price it saw. One that may be called good is recorded only from a live quote, in tick().
+            if f["bet"] and (t,) not in calls and not standing(series)["good"]:
                 q = dict(x, closes=x["close"])
                 self.record(judge(t, name(x["coin"], x), "Crypto", f["side"], q, now=x["ts"], m=signal_model(f), fees=series_info(series)["fees"]))
         for coin, series in COINS.items():
@@ -603,6 +626,13 @@ class Board:
             q = self.quotes.get(x["ticker"]) or dict(bid=x["bid"], ask=x["ask"], bid_n=0, ask_n=0, ts=None, closes=None)
             rows.append(self.best(x["ticker"], x.get("title"), "NFL", q, now=now, m=nfl_model(x, now), fees=series_info(x["ticker"].split("-")[0])["fees"]))
         return rows
+
+    def sports(self, now):
+        """The few contracts the sports desk forecast in the last 10 minutes, on order books read now."""
+        rows = [x for x in sports_rows() if not sports_model(x, now)["why"]][:BATCH]
+        live = live_quotes([x["ticker"] for x in rows]) if rows else {}
+        return [self.best(x["ticker"], x.get("title"), group_of(x["ticker"].split("-")[0]), live[x["ticker"]], m=sports_model(x, now), fees=series_info(x["ticker"].split("-")[0])["fees"])
+                for x in rows if x["ticker"] in live]
 
     def reread(self, tickers, now):
         """Reads the order books that are due, longest-unread first: a few batches a tick, or everything after a start."""
@@ -658,7 +688,7 @@ class Board:
 
     def tick(self):
         rows = []
-        for f in (self.crypto, self.nfl):
+        for f in (self.crypto, self.nfl, self.sports):
             try:
                 rows += f(time.time())
             except (RuntimeError, httpx.HTTPError, KeyError, TypeError, ValueError) as e:
@@ -682,8 +712,7 @@ class Board:
             head = "No fresh prices right now, so there is nothing to judge."
         else:
             st = [standing(s) for s in {r["ticker"].split("-")[0] for r in rows}]
-            head = "No good trades right now." + ("" if any(s["approved"] for s in st) else " A market type passed its test but awaits an independent check." if any(s["ok"] for s in st)
-                                                  else " No market type has passed its test yet, so nothing can be called good.")
+            head = "No good trades right now." + (" The tested rules see no price worth taking." if any(s["good"] for s in st) else " No market type clears the bar, so nothing can be called good.")
         recent = sorted(self.calls.values(), key=lambda r: r["ts"], reverse=True)[:50]
         save(OUT, dict(ts=time.time(), headline=head, counts=n, rows=top, recent=recent))
         if self.alerts:

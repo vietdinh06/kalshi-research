@@ -33,11 +33,11 @@ The main agent plans, hands out work, checks results, commits, pushes and talks 
 ## Verdict contract (between trade-verdict and dashboard)
 `verdict.check(ticker, side, price=None) -> row`. `side` is `yes` or `no`; `price` is dollars paid per contract for that side, default the live offer. Raises `ValueError` with a plain message on bad input or unknown ticker.
 
-Row: `qty` (contracts these numbers are for; 1 for a manual check)`, ticker, title, group ("NFL", "Crypto", ...), side, price, fair, fee` (per contract at that quantity)`, ev` (dollars per contract after fee)`, ev_pct` (ev / (price + fee))`, verdict, reason` (one plain sentence)`, evidence` (how this market type did in testing, one sentence)`, max_stake` (dollars from `risk.size`, 0 unless good)`, ts` (quote time)`, closes`. Numbers may be null when unknown.
+Row: `qty` (contracts these numbers are for; 1 for a manual check)`, ticker, title, group ("NFL", "Crypto", ...), side, price, fair, fee` (per contract at that quantity)`, ev` (dollars per contract after fee)`, ev_pct` (ev / (price + fee))`, verdict, reason` (one plain sentence)`, evidence` (how this market type did in testing, one sentence)`, proven` (true or false)`, max_stake` (dollars from `risk.size`, 0 unless good)`, ts` (quote time)`, closes`. Numbers may be null when unknown.
 
 Verdicts:
-- `good`: this market type passed its held-out test, the edge after fees beats that test's threshold, the quote is fresh and the risk limits allow it.
-- `unproven`: the frozen test rule would bet, or the price beats our estimate, but the type has not passed. Never call this good.
+- `good` (bar lowered at the user's request, 2026-12-29): at least 100 held-out bets with a positive return, also positive in validation (NFL, crypto) and one minute late (crypto); the edge after fees beats the tested threshold, the quote is fresh and the risk limits allow it. `proven` is true only for a full pass with an independent check in `reports/approved.json`. Always show "not proven" otherwise. The strict paper account still needs `proven`.
+- `unproven`: the frozen test rule would bet but the type does not clear the bar, or a limit blocks the trade. Never call this good.
 - `bad`: expected to lose after fees.
 - `unknown`: stale quote, missing data, closed market or no two-sided price.
 
@@ -55,7 +55,7 @@ Website: `GET /api/check?ticker=&side=&price=` returns a row, or HTTP 400 `{erro
 | Live sports desk | `sports_desk` | 0.3 |
 
 - Testing more ideas makes a lucky pass more likely. Each new topic names one primary rule in advance, and passes only if the lower end of its 99% interval is above zero. Everything else is exploratory and cannot pass.
-- A pass also has to survive the results-auditor before any verdict may say good.
+- A pass also has to survive the results-auditor before any verdict may say proven.
 - Check `git status` before committing, and commit only your own files by name (`git commit -m ... -- <files>`). If git reports a lock, wait and retry; never delete the lock.
 
 ## News contract (between news-signals and dashboard)
@@ -108,7 +108,7 @@ Verdict request budget: about 18 a minute, plus 2 per tick when re-quoting. Its 
 
 `kalshiquant/desks.py` (paper-sim) runs all desks in one process, keeps a failure in one from stopping the others, and saves `data/state/desk_<name>.json`. `kalshiquant/sim.py` sizes, fills, settles and values every account the same way. `sim.json` `accounts` then has one entry per live desk, so readers must loop over it and not assume two.
 
-A desk may trade play money without having passed a test. Its note must say what its test showed. Only a pass plus the audit and approval can make a verdict good.
+A desk may trade play money without having passed a test. Its note must say what its test showed. Desk results never change a verdict. Only a pass plus the audit and approval can make one proven.
 
 Weather page data, `data/state/weather.json`: `{ts, note, cities: [{city, station, day, forecast_high, low80, high80, observed_so_far, updated, bins: [{ticker, label, chance, market_chance, bid, ask}], history: [{ts, forecast_high}]}], accuracy}`.
 

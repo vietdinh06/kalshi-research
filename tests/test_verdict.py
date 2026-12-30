@@ -4,7 +4,7 @@ import kalshiquant.verdict as V
 from kalshiquant.fees import fee
 
 NFL, BTC, NEW = "KXNFLGAME-26DEC31BALCIN-BAL", "KXBTC15M-26DEC291315-15", "KXHIGHNY-26DEC30-B46.5"
-SERIES = {"KXNFLGAME": "quadratic_with_maker_fees", "KXBTC15M": "quadratic", "KXETH15M": "quadratic", "KXHIGHNY": "quadratic", "KXNFLSPREAD": "quadratic", "KXNFLTOTAL": "quadratic"}
+SERIES = {"KXNFLGAME": "quadratic_with_maker_fees", "KXBTC15M": "quadratic", "KXETH15M": "quadratic", "KXHIGHNY": "quadratic", "KXNFLSPREAD": "quadratic", "KXNFLTOTAL": "quadratic", "KXNFLRECYDS": "quadratic"}
 FEES = dict(mult=1.0, maker=True)
 RISK = dict(halt=None, positions=[], risk_today=0, open_risk=0, equity=5000, peak=5000)
 
@@ -60,13 +60,13 @@ class World:
 
     def nfl(self, passed, fair=.5, bid=.49, ask=.5, thr=.02, age=0, kick=3600, title="Baltimore (BAL at CIN)", lo=None):
         lo = (.01 if passed else -.4) if lo is None else lo
-        self.put(V.REPORTS / "results.json", dict(final=True, chosen=dict(KXNFLGAME=dict(kind="model alone", thr=thr, passed=passed, test_n=150, test_roi=.05, test_lo=lo, test_hi=.2))))
+        self.put(V.REPORTS / "results.json", dict(final=True, chosen=dict(KXNFLGAME=dict(kind="model alone", thr=thr, passed=passed, test_n=150, test_roi=.05 if passed else -.05, test_lo=lo, test_hi=.2))))
         self.approve("results.json", "KXNFLGAME")
         self.put(V.OPPS, dict(ts=self.now - age, rows=[dict(ticker=NFL, title=title, bid=bid, ask=ask, fair=fair, kick_ts=self.now + kick)]))
         self.market(NFL, bid, ask)
 
     def btc(self, passed=False, p=.65, bid=.55, ask=.56, age=5, settle=None):
-        self.put(V.REPORTS / "crypto.json", dict(final=True, chosen=dict(BTC=dict(thr=.04, passed=passed, test_trades=174, late_roi=.03, test_roi=.11, test_lo=.01 if passed else -.12, test_hi=.45))))
+        self.put(V.REPORTS / "crypto.json", dict(final=True, chosen=dict(BTC=dict(thr=.04, passed=passed, test_trades=174, late_roi=.03, val_roi=.08, test_roi=.11 if passed else -.05, test_lo=.01 if passed else -.12, test_hi=.45))))
         self.approve("crypto.json", "KXBTC15M")
         ts = self.now - age
         x = dict(coin="BTC", src="book", ticker=BTC, k=5, ts=ts, close=self.now + 300, strike=48005.75, bid=bid, ask=ask, bid_n=500, ask_n=500, p={"price + formula + momentum": p})
@@ -82,7 +82,7 @@ def out():
 @pytest.fixture
 def w(tmp_path, monkeypatch):
     for k, v in dict(REPORTS=tmp_path, OPPS=tmp_path / "opps.json", PAPER=tmp_path / "paper.json", VIEW=tmp_path / "view.json", FORECASTS=tmp_path / "f.jsonl",
-                     OUT=tmp_path / "verdicts.json", LOG=tmp_path / "v.jsonl", PID=tmp_path / "v.pid", QUOTES=tmp_path / "q.json", _cache={}, _series={}).items():
+                     SPORTS=tmp_path / "sports_desk.json", OUT=tmp_path / "verdicts.json", LOG=tmp_path / "v.jsonl", PID=tmp_path / "v.pid", QUOTES=tmp_path / "q.json", _cache={}, _series={}).items():
         monkeypatch.setattr(V, k, v, raising=False)
     x = World()
     x.put(V.REPORTS / "sports.json", dict(rows=[]))
@@ -108,11 +108,11 @@ def test_passed_type_with_edge_is_good(w):
     f = fee(.5, r["qty"]) / r["qty"]
     assert r["qty"] > 1 and r["qty"] * .5 + fee(.5, r["qty"]) <= r["max_stake"] and "if our estimate is right" in r["reason"] and "simulated" in r["evidence"]
     assert r["ev"] == pytest.approx(.6 - .5 - f, abs=1e-6) and r["ev_pct"] == pytest.approx(r["ev"] / (.5 + f), abs=1e-5)
-    assert set(r) == set("qty ticker title group side price fair fee ev ev_pct verdict reason evidence max_stake ts closes".split())
+    assert set(r) == set("qty ticker title group side price fair fee ev ev_pct proven verdict reason evidence max_stake ts closes".split())
     assert V.check(NFL, "no")["verdict"] == "bad"
 
 
-@pytest.mark.parametrize("change", [dict(lo=-.01), dict(thr=.2), dict(kick=5 * 3600), dict(kick=-60), dict(age=7200)])
+@pytest.mark.parametrize("change", [dict(thr=.2), dict(kick=5 * 3600), dict(kick=-60), dict(age=7200)])
 def test_missing_condition_is_not_good(w, change):
     w.nfl(True, fair=.60, **change)
     assert V.check(NFL, "yes")["verdict"] in ("bad", "unproven", "unknown")
@@ -405,9 +405,9 @@ def test_both_sides_of_a_contract_never_alert(w):
 INF, NAN = float("inf"), float("nan")
 
 
-@pytest.mark.parametrize("bad", [dict(test_lo=INF), dict(test_lo=NAN), dict(test_lo=True), dict(test_lo="0.1"), dict(test_lo=0), dict(thr=NAN), dict(thr=-5), dict(thr=0), dict(thr=1), dict(thr=True),
+@pytest.mark.parametrize("bad", [dict(test_lo=INF), dict(test_lo=NAN), dict(test_lo=True), dict(test_lo="0.1"), dict(thr=NAN), dict(thr=-5), dict(thr=0), dict(thr=1), dict(thr=True),
                                  dict(thr="0.02"), dict(thr=None), dict(test_n=99), dict(test_n=None), dict(test_n=NAN), dict(test_roi=NAN), dict(test_roi=-.5), dict(test_hi=-1), dict(test_hi=None),
-                                 dict(passed=1), dict(passed="true"), dict(min_bets=500)])
+                                 dict(min_bets=500)])
 def test_report_values_must_make_sense(w, bad):
     w.nfl(True, fair=.60)
     w.put(V.REPORTS / "results.json", dict(final=True, chosen=dict(KXNFLGAME=PASS | bad)))
@@ -416,19 +416,92 @@ def test_report_values_must_make_sense(w, bad):
     assert r["verdict"] == "bad" and "never been tested" not in r["evidence"]
 
 
-def test_a_pass_needs_an_independent_check_of_this_exact_report(w):
+def test_only_an_independent_check_of_this_exact_report_makes_it_proven(w):
     w.nfl(True, fair=.60)
     f = V.REPORTS / "approved.json"
     good = json.loads(f.read_text())["approved"][0]
-    assert V.check(NFL, "yes")["verdict"] == "good"
+    assert V.check(NFL, "yes")["proven"] is True
     for x in (None, "{broken", "[]", json.dumps(dict(approved=good)), *(json.dumps(dict(approved=[good | c])) for c in (dict(sha256="0" * 64), dict(type="KXNFLSPREAD"), dict(report="crypto.json"), dict(by=""), dict(ts=None)))):
         f.unlink(missing_ok=True) if x is None else f.write_text(x)
         r = V.check(NFL, "yes")
-        assert r["verdict"] == "unproven" and "independent check" in r["reason"] and r["max_stake"] == 0
+        assert r["verdict"] == "good" and r["proven"] is False and "independently" in r["reason"] and not V.standing("KXNFLGAME")["approved"]
     f.write_text(json.dumps(dict(approved=[good])))
-    assert V.check(NFL, "yes")["verdict"] == "good"
+    assert V.check(NFL, "yes")["proven"] is True
     (V.REPORTS / "results.json").write_text((V.REPORTS / "results.json").read_text() + " ")  # any edit voids it
-    assert V.check(NFL, "yes")["verdict"] == "unproven"
+    assert V.check(NFL, "yes")["proven"] is False
+
+
+# ---------- the lower bar ----------
+YDS, NBA = "KXNFLRECYDS-26DEC31BALCIN-BALZFLOWERS4-60", "KXNBASPREAD-26DEC29SASMEM-SAS4"
+LEAN = dict(kind="model alone", thr=.04, passed=False, val_roi=.045, test_n=903, test_roi=.045, test_lo=-.07, test_hi=.16)
+
+
+def yards(w, model=.60, bid=.49, ask=.50, kick=3600, **change):
+    w.put(V.REPORTS / "results.json", dict(final=True, chosen=dict(KXNFLRECYDS=LEAN | change)))
+    w.put(V.OPPS, dict(ts=w.now, rows=[dict(ticker=YDS, title="Zay Flowers: 60+ (BAL at CIN)", bid=bid, ask=ask, fair=(bid + ask) / 2, model=model, kick_ts=w.now + kick)]))
+    w.market(YDS, bid, ask)
+
+
+def test_a_rule_that_made_money_is_good_but_marked_not_proven(w):
+    yards(w)
+    r = V.check(YDS, "yes")
+    assert r["verdict"] == "good" and r["proven"] is False and r["fair"] == .60 and 0 < r["max_stake"] <= 25
+    assert "Not proven" in r["reason"] and "luck" in r["evidence"] and not V.standing("KXNFLRECYDS")["approved"]
+    V.Board().tick()
+    a, = w.sent
+    assert a[7] == "Kalshi: good trade, not proven" and out()["counts"]["good"] == 1
+
+
+@pytest.mark.parametrize("change", [dict(test_roi=-.01), dict(test_roi=0), dict(val_roi=-.01), dict(val_roi=None), dict(test_n=99), dict(min_bets=1000), dict(thr=.2), dict(thr=None), dict(model=.55),
+                                    dict(kick=5 * 3600), dict(kick=-60), dict(kind="price + model"), dict(test_hi=INF)])
+def test_the_lower_bar_still_needs_every_condition(w, change):
+    yards(w, **change)
+    r = V.check(YDS, "yes")
+    assert r["verdict"] == "bad" and r["fair"] == pytest.approx(.495) and r["max_stake"] == 0
+
+
+def test_the_lower_bar_needs_a_final_report(w):
+    yards(w)
+    w.put(V.REPORTS / "results.json", dict(final=False, chosen=dict(KXNFLRECYDS=LEAN)))
+    assert V.check(YDS, "yes")["verdict"] == "bad"
+
+
+@pytest.mark.parametrize("late,val,want", [(.03, .08, "good"), (-.19, .09, "unproven"), (.03, -.01, "unproven")])
+def test_crypto_must_also_have_paid_a_minute_late(w, late, val, want):
+    w.btc()
+    w.put(V.REPORTS / "crypto.json", dict(final=True, chosen=dict(BTC=dict(thr=.04, passed=False, test_trades=174, late_roi=late, val_roi=val, test_roi=.11, test_lo=-.12, test_hi=.45))))
+    V.Board().tick()
+    r = out()
+    assert r["rows"][0]["verdict"] == want and [x["verdict"] for x in r["recent"]] == [want] and len(w.sent) == (want == "good")
+
+
+def nba(w, monkeypatch, roi=.10, starts=3400, chance=.60, seen=5):
+    monkeypatch.setitem(SERIES, "KXNBASPREAD", "quadratic")
+    w.put(V.REPORTS / "sports.json", dict(rows=[dict(series="KXNBASPREAD", n=584, trades=124, passed=False, roi=roi, lo=-.09, hi=.31, strict=-.2)]))
+    w.put(V.SPORTS, dict(rows=[dict(ticker=NBA, title="San Antonio by more than 3.5", chance=chance, bid=.49, ask=.50, quote_ts=w.now - seen, starts=w.now + starts)]))
+    w.market(NBA, .49, .50)
+
+
+def test_sports_signals_reach_the_verdicts(w, monkeypatch):
+    nba(w, monkeypatch)
+    assert V.check(NBA, "yes")["verdict"] == "good"
+    V.Board().tick()
+    assert out()["counts"]["good"] == 1 and out()["rows"][0]["group"] == "NBA" and len(w.sent) == 1
+
+
+@pytest.mark.parametrize("change", [dict(roi=-.01), dict(starts=7200), dict(starts=1800), dict(chance=.52), dict(seen=700)])
+def test_sports_signals_need_every_condition(w, monkeypatch, change):
+    nba(w, monkeypatch, **change)
+    assert V.check(NBA, "yes")["verdict"] == "bad"
+    V.Board().tick()
+    assert out()["counts"]["good"] == 0 and not w.sent
+
+
+def test_a_sports_signal_is_void_once_the_price_moves(w, monkeypatch):
+    nba(w, monkeypatch)
+    w.market(NBA, .47, .48)
+    r = V.check(NBA, "yes")
+    assert r["verdict"] == "bad" and "moved" in r["reason"]
 
 
 @pytest.mark.parametrize("info", [None, dict(fee_type="flat", fee_multiplier=1), dict(fee_type="quadratic", fee_multiplier=None), dict(fee_multiplier=1), dict(fee_type="quadratic", fee_multiplier=NAN)])
