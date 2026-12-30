@@ -316,3 +316,8 @@ An independent audit reproduced every August number above and found these faults
   The gain came from baseball. The coin families lost or were flat in the worst case.
 - Next: whether a real order would be filled can only be learned from live order books. Baseball is out of season, so any follow-up needs markets that
   are trading now, a new plan and new data. September and October 2026 of these families are used up.
+
+### Weather version 2 play-money account, rule fixed 2026-12-30 before its first bet
+- By owner request, a separate account bets version 2's own chance when it beats the price by more than 5 cents after fees, in the 15 minutes after each
+  decision (21:00 and 15:00 UTC). Half Kelly, at most 2% of the account per city and day. Fills use the live order book.
+- Expected to lose: on validation version 2 had more error than Kalshi's price. This is a display, not a test, and it changes nothing in the forecast log.

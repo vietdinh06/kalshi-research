@@ -106,11 +106,11 @@ Reads public feeds, matches stories to tracked teams and coins, labels injuries 
 
 | Search method, 20 scoring questions | Right passage in the top 5 | Mean reciprocal rank |
 |---|--:|--:|
-| TF-IDF | 65% | 0.37 |
+| TF-IDF | 60% | 0.39 |
 | BM25 | 55% | 0.43 |
 | BM25, headings weighted | 60% | 0.44 |
 | Embeddings | 90% | 0.58 |
-| **BM25 + embeddings (used)** | 80% | 0.50 |
+| **BM25 + embeddings (used)** | 80% | 0.49 |
 
 - **MCP server:** gives any MCP client, such as Claude Code, five read-only tools: search the documents, list current trade verdicts, check one contract, read a test report, and see play-money results.
 - **LangGraph analyst:** Claude looks things up with the same tools and writes an answer. A checking step then compares every number of 10 or more, every decimal, percentage and dollar amount with what the tools returned. An unsupported number is sent back once, then flagged to the reader. The checker is tested with a stand-in model; answer quality with Claude has not been measured yet.
@@ -140,7 +140,7 @@ Runs at http://127.0.0.1:8765 and is reachable only from the computer it runs on
 | NFL | Likeliest winners, all games, and trades ranked by chance or value, with price charts | Live |
 | Crypto | Bitcoin and Ethereum forecasts against Kalshi's price | Live |
 | Weather | Predicted highs by city against Kalshi's odds | Live. Kalshi's price has been the more accurate of the two |
-| Trading desks | A play-money account and chart for each type of market: NFL, crypto, other sports, weather, crypto price levels, gas prices | Live |
+| Trading desks | A play-money account and chart for each type of market: NFL, crypto, other sports, weather (two versions), crypto price levels, gas prices | Live |
 | News | Stories and sentiment for whatever is being tracked | Live. Background only; labels are sometimes wrong |
 | Progress, Signals, Backtest, Repo audit | Build log, raw model output, test results, code reviewed | Live |
 

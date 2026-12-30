@@ -96,6 +96,7 @@ Each desk is a program for one market family with its own play-money account. De
 | `nfl` | our NFL model | paper-sim |
 | `crypto` | frozen 15-minute formulas | paper-sim |
 | `weather` | daily high temperature model | market-research (weather) |
+| `weather_v2` | version 2's forecast alone, from its live log; expected to lose | market-research (weather) |
 | `crypto_levels` | hourly and daily price levels | market-research (crypto_levels) |
 | `economics` | gas prices and releases | market-research (economics) |
 | `sports` | rules chosen in the other-sports test | sports-desk |

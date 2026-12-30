@@ -21,9 +21,10 @@ RULES = {
     "crypto": dict(edge=.02, spread=.05, gap=.20, drift=.01, kelly=.5, bet=.03, event=.05, open=.90, every=60, mark_s=20, fresh_s=5),
     "sports": dict(edge=.01, spread=.10, gap=.25, drift=.01, flat=True, bet=.02, event=.08, open=.90, every=300, fresh_s=180),
     "weather": dict(edge=.02, spread=.10, gap=.25, drift=.01, kelly=.5, bet=.02, event=.02, open=.50, every=300, fresh_s=900),
+    "weather_v2": dict(edge=.05, spread=.10, gap=.25, drift=.01, kelly=.5, bet=.02, event=.02, open=.50, every=300, fresh_s=900),
     "crypto_levels": dict(edge=.04, spread=.05, gap=.25, drift=.01, kelly=.5, bet=.03, event=.05, open=.50, every=300, fresh_s=10),
     "economics": dict(edge=.02, spread=.10, gap=.25, drift=.01, kelly=.5, bet=.04, event=.08, open=.60, every=300, fresh_s=900, low=.05)}
-NAME = {"nfl": "NFL", "crypto": "Crypto", "sports": "Sports", "weather": "Weather", "crypto_levels": "Crypto price levels", "economics": "Economics"}
+NAME = {"nfl": "NFL", "crypto": "Crypto", "sports": "Sports", "weather": "Weather", "weather_v2": "Weather version 2", "crypto_levels": "Crypto price levels", "economics": "Economics"}
 TEXT = {
     "nfl": "Bets our own NFL model against the live Kalshi price whenever it sees more than 5 cents of edge after fees. This model lost to Kalshi in testing; the bets are here to show what that looks like.",
     "crypto": "Bets our frozen BTC and ETH formulas against the live 15-minute Kalshi price whenever they see more than 2 cents of edge after fees. Neither formula passed its test."}

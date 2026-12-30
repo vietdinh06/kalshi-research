@@ -63,6 +63,10 @@ def modules():
         from . import weather_desk as m
         return m
 
+    def weather_v2():
+        from . import weather_v2_desk as m
+        return m
+
     def crypto_levels():
         from . import crypto_levels_desk as m
         return m
@@ -71,7 +75,7 @@ def modules():
         from . import economics_desk as m
         return m
     out = dict(nfl=nfl, crypto=crypto)
-    for f in (sports, weather, crypto_levels, economics):
+    for f in (sports, weather, weather_v2, crypto_levels, economics):
         try:
             if fn := getattr(f(), "signals", None):
                 out[f.__name__] = fn

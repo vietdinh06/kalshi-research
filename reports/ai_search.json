@@ -1,11 +1,11 @@
 {
- "passages": 181,
+ "passages": 182,
  "used": "both",
  "methods": {
   "tfidf": {
    "choose": {
     "questions": 20,
-    "mrr": 0.45495448995449,
+    "mrr": 0.4542750677506775,
     "top1": 0.25,
     "top3": 0.6,
     "top5": 0.8,
@@ -18,13 +18,14 @@
    },
    "score": {
     "questions": 20,
-    "mrr": 0.36555278477438724,
-    "top1": 0.15,
+    "mrr": 0.38860021438509806,
+    "top1": 0.2,
     "top3": 0.5,
-    "top5": 0.65,
+    "top5": 0.6,
     "missed": [
      "Are there risk-free combinations of contracts on Kalshi?",
      "How did the gas price strategy do?",
+     "How many bets does the play-money account place on one contract?",
      "Does this software ever place a real order?",
      "What was wrong with the first NFL model?",
      "How does the project stop itself from tuning on the test data?",
@@ -36,7 +37,7 @@
   "bm25": {
    "choose": {
     "questions": 20,
-    "mrr": 0.4926388888888889,
+    "mrr": 0.4925555555555555,
     "top1": 0.25,
     "top3": 0.7,
     "top5": 0.8,
@@ -49,7 +50,7 @@
    },
    "score": {
     "questions": 20,
-    "mrr": 0.4280346821334905,
+    "mrr": 0.4268038418696314,
     "top1": 0.3,
     "top3": 0.45,
     "top5": 0.55,
@@ -69,7 +70,7 @@
   "bm25 + headings": {
    "choose": {
     "questions": 20,
-    "mrr": 0.6479166666666667,
+    "mrr": 0.6475480769230769,
     "top1": 0.45,
     "top3": 0.8,
     "top5": 0.85,
@@ -81,7 +82,7 @@
    },
    "score": {
     "questions": 20,
-    "mrr": 0.44180516651104884,
+    "mrr": 0.44141458078958073,
     "top1": 0.3,
     "top3": 0.45,
     "top5": 0.6,
@@ -90,8 +91,8 @@
      "How old are the prices in Kalshi's market list?",
      "Are there risk-free combinations of contracts on Kalshi?",
      "How did the gas price strategy do?",
+     "How many bets does the play-money account place on one contract?",
      "Does this software ever place a real order?",
-     "What was wrong with the first NFL model?",
      "How does the project stop itself from tuning on the test data?",
      "When does the paper account stop trading because of losses?"
     ]
@@ -108,7 +109,7 @@
    },
    "score": {
     "questions": 20,
-    "mrr": 0.5769962686567165,
+    "mrr": 0.576985294117647,
     "top1": 0.4,
     "top3": 0.7,
     "top5": 0.9,
@@ -131,7 +132,7 @@
    },
    "score": {
     "questions": 20,
-    "mrr": 0.49556967984934086,
+    "mrr": 0.48722222222222217,
     "top1": 0.25,
     "top3": 0.7,
     "top5": 0.8,
