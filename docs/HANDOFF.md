@@ -40,6 +40,9 @@ Working notes that carry decisions and next steps between development sessions. 
 - README style, owner's choice: explain how things are built, the methods and their metrics. No table of betting results; those stay in the experiment log. This replaces the "results table" mentioned in `CLAUDE.md`.
 - Weather version 2 (`weather_v2`, `docs/experiments/weather_v2.md`) is frozen in `reports/weather_v2.json`: better than version 1 by 4.2% (evening) and 8.4% (morning) on validation, still worse than Kalshi by 5.5% and 7.3%. Fitted without NAM guidance, which NOAA ended on 2026-11-03. Used for no bets. Its live log is judged once after 60 market days. Do not edit `weather_v2.py`: its hash marks every logged row. Weather.com is not used: its terms bar automated copying and machine-learning use without written permission.
 - Development tools and why each was accepted or refused: `docs/TOOLING_REVIEW.md`.
+- Data sources: recent Coinbase candles are cached for 5 minutes per address and can be partial, so the crypto levels desk builds the last 3 minutes from trades. Iowa Environmental Mesonet stops answering for minutes after several full downloads in an hour: do not work around it or rehearse weather repeatedly.
+- Reserved, never score early: NFL 2026 week 10 on (already used once), crypto windows from 2026-12-16, weather 2026-10-01 to 12-28.
+- Status 2026-12-30 14:45 CST: all eight programs running, GitHub checks passing for 43acb1a. The first weather version 2 download finished at 14:04 with no errors, covering 20 cities. No good trades.
 
 ## Running in the background
 - `kalshiquant.record`: order books to `data/live`. Stops itself at 5 GB or under 20 GB free. On macOS, a `caffeinate -s` tied to it keeps the computer awake on mains power.
@@ -57,4 +60,6 @@ Working notes that carry decisions and next steps between development sessions. 
    The 3-second book recordings cannot give an exact queue position, so score a worst and a best case, let only the worst case pass, and drop block trades (`docs/repos/engines.md`).
 3. Crypto forward test: judge once per coin at 1,000 bets. At 1,000 bets only a true edge of about 8-9% is reliably detectable, so a miss does not prove there is none. Do not change `reports/crypto_frozen.json`.
 4. Test the NFL receiving-yards rule unchanged on games after 2026-12-29.
-5. Security review done (`docs/SECURITY_REVIEW.md`); size caps on downloads and a hashed lock file remain.
+5. Weather version 2: check the first evening forecast (due 2026-12-30 15:00 CST) and first morning one (09:00 CST) for rows, cities and missing sources in `data/live/weather_v2.jsonl`. Fix nothing in `weather_v2.py` without accepting that the log restarts.
+6. Open, needs the owner's answer: a paid try of the analyst with the real Claude API; a license file; the author email in commits if the repository is ever made public.
+7. Security review done (`docs/SECURITY_REVIEW.md`); size caps on downloads and a hashed lock file remain.
