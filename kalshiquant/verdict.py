@@ -1,7 +1,7 @@
 """Says whether a trade is good, unproven or bad. Research only: it reads public prices and never trades.
 python -m kalshiquant.verdict check TICKER yes|no [PRICE] | once | run | stop
 
-The bar for good, lowered at the user's request on 2026-12-29: the market type's rule made money on at least 100 held-out bets and in every
+The bar for good, lowered on 2026-12-29 after the test results were known: the market type's rule made money on at least 100 held-out bets and in every
 extra check its report recorded, and this price shows the tested edge right now. That is not proof, so `proven` says whether the older bar is met too:
 the whole held-out range above zero and an independent check. When evidence is missing the answer is never good."""
 import hashlib, json, math, os, re, signal, subprocess, sys, threading, time

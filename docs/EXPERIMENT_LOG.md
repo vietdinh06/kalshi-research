@@ -232,7 +232,7 @@ judge `formula v2` against `formula alone` on the same rows by log loss in six-h
 Old model, version 2 and Kalshi, saved at the same moment before each kickoff. One primary comparison: total points, version 2 against Kalshi, last-hour snapshot, resampled by game, one look at 440 games.
 That takes until about the middle of the 2028 season. Accuracy only, no betting rule. Details: `docs/experiments/nfl_v2.md`.
 
-## Bar for calling a trade good lowered, 2026-12-29 about 18:20 CST, at the user's request
+## Bar for calling a trade good lowered, 2026-12-29 about 18:20 CST, by owner decision
 Old bar: whole held-out range above zero plus an independent check. New bar: at least 100 held-out bets, positive return, and positive in validation (NFL, crypto) and one minute late (crypto) where the report records them.
 **This was chosen after seeing every result, so it is not a test and proves nothing.** Clearing it: BTC 15-minute (+11.3%, -12.5 to +45.2), NFL receiving yards (+4.5%, -6.8 to +16.2),
 NBA spread (+10.4%, -9.0 to +30.8; its report has no validation period). They are the best of about 30 rules tried. Rules, thresholds, risk limits, locked reports and the strict paper account are unchanged.

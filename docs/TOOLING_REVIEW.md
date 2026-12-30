@@ -1,6 +1,6 @@
 # Claude Code tools, reviewed 2026-12-29
 
-The user asked for these tools and approved installing them. Source was downloaded without running it and read at the commit shown, with gitleaks and osv-scanner.
+Optional tools for developing this project with Claude Code; none is needed to run it. The project owner approved each installation. Source was downloaded without running it and read at the commit shown, with gitleaks and osv-scanner.
 Everything is switched on for this project only, in `.claude/settings.local.json`, which git ignores. A clean scan does not prove a tool is safe.
 
 | Tool | Version, commit | Decision | Notes |

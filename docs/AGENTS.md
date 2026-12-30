@@ -1,6 +1,6 @@
 # Agent team
 
-The main agent plans, hands out work, checks results, commits, pushes and talks to the user. Each helper owns the files listed and edits nothing else.
+Development work is divided among AI coding agents with fixed roles. The main agent plans, hands out work, checks results, commits, pushes and reports to the project owner. Each helper owns the files listed and edits nothing else.
 
 | Agent | Job | Owns |
 |---|---|---|
@@ -20,9 +20,9 @@ The main agent plans, hands out work, checks results, commits, pushes and talks 
 | results-auditor | Tries to prove a result or verdict wrong, reports only | nothing |
 
 ## Rules for every agent
-- Follow `CLAUDE.md`. Never open, print, copy or commit `viet.txt` or any key file. No order-placing code. No real money.
+- Follow `CLAUDE.md`. Never open, print, copy or commit any key file. No order-placing code. No real money.
 - Never edit `kalshiquant/risk.py`, `reports/crypto_frozen.json`, `kalshiquant/crypto_live.py`, `kalshiquant/record.py` or a finished report. Never rerun a locked final test.
-- Do not stop or restart the running recorder, crypto_live, server or caffeinate processes. The main agent does restarts.
+- Do not stop or restart the running recorder, crypto_live, server or keep-awake processes. The main agent does restarts.
 - All of these share one Kalshi rate limit. New downloads stay within the budget in the table below and back off on HTTP 429.
 - Independent slow steps run in parallel, but leave at least half the CPU cores free. No new packages without asking the main agent.
 - The main agent keeps `README.md` current. Say in your report if a result, command or tab in it has changed.
@@ -36,7 +36,7 @@ The main agent plans, hands out work, checks results, commits, pushes and talks 
 Row: `qty` (contracts these numbers are for; 1 for a manual check)`, ticker, title, group ("NFL", "Crypto", ...), side, price, fair, fee` (per contract at that quantity)`, ev` (dollars per contract after fee)`, ev_pct` (ev / (price + fee))`, verdict, reason` (one plain sentence)`, evidence` (how this market type did in testing, one sentence)`, proven` (true or false)`, max_stake` (dollars from `risk.size`, 0 unless good)`, ts` (quote time)`, closes`. Numbers may be null when unknown.
 
 Verdicts:
-- `good` (bar lowered at the user's request, 2026-12-29): at least 100 held-out bets with a positive return, also positive in validation (NFL, crypto) and one minute late (crypto); the edge after fees beats the tested threshold, the quote is fresh and the risk limits allow it. `proven` is true only for a full pass with an independent check in `reports/approved.json`. Always show "not proven" otherwise. The strict paper account still needs `proven`.
+- `good` (bar lowered on 2026-12-29 by owner decision, after the results were known): at least 100 held-out bets with a positive return, also positive in validation (NFL, crypto) and one minute late (crypto); the edge after fees beats the tested threshold, the quote is fresh and the risk limits allow it. `proven` is true only for a full pass with an independent check in `reports/approved.json`. Always show "not proven" otherwise. The strict paper account still needs `proven`.
 - `unproven`: the frozen test rule would bet but the type does not clear the bar, or a limit blocks the trade. Never call this good.
 - `bad`: expected to lose after fees.
 - `unknown`: stale quote, missing data, closed market or no two-sided price.
@@ -80,7 +80,7 @@ Website: `/api/state` gains `nfl`; `GET /api/history?ticker=&days=` follows the 
 The likeliest winner and the best value are different things. Wherever chance is shown, show the break-even chance beside it.
 
 ## Paper simulation contract (between paper-sim and dashboard)
-User request, 2026-12-29: simulate investing the paper money in NFL and crypto separately, from now on, with a chart and P&L each, and no guardrails because it is paper money. The limits in `kalshiquant/risk.py` therefore do not apply to these two accounts. They still apply to verdicts and to the older strict paper account. Nothing here can place a real order.
+Play money is invested in each market type separately, with its own chart and P&L. By design there are no guardrails, because it is play money. The limits in `kalshiquant/risk.py` therefore do not apply to these accounts. They still apply to verdicts and to the older strict paper account. Nothing here can place a real order.
 
 `data/state/sim.json`: `{ts, accounts: {nfl: account, crypto: account}}`
 - account: `name, rule` (plain sentence)`, start` (5000)`, started, cash, equity, pnl, pnl_pct, realized, unrealized, fees, bets, wins, losses, staked, worst_drop, busts, note, curve: [{ts, equity}], open: [bet...], closed: [bet...]` (last 200)
@@ -88,8 +88,8 @@ User request, 2026-12-29: simulate investing the paper money in NFL and crypto s
 
 Open bets are valued at the price they could be sold for now. Every bet and settlement is also appended to `data/sim/<account>.jsonl`, which is the record; `sim.json` is rebuilt from it.
 
-## Trading desks (user request, 2026-12-29)
-"Different trading agents handle different types of markets", with live charts. Each desk is a program for one market family with its own play-money account. Desks are ordinary code, not chat agents, so they run all day at no cost and can be tested. Each starts at $5,000 when it goes live, never with backtest results.
+## Trading desks
+Each desk is a program for one market family with its own play-money account. Desks are ordinary code, not chat agents, so they run all day at no cost and can be tested. Each starts at $5,000 when it goes live, never with backtest results.
 
 | Desk | Signal from | Owner of the signal |
 |---|---|---|
@@ -118,8 +118,8 @@ Weather page data, `data/state/weather.json`: `{ts, note, cities: [{city, statio
 - Errors are Brier scores on settled forecasts, resampled by event. `advantage` is the share by which our error is below Kalshi's (negative means worse). `move_after` is the average change of the midpoint in our favour, in dollars, that many minutes after a bet.
 - `bets_needed`: rough number of independent bets to detect a true 5% return. `text`: one plain sentence, such as "Too early to tell: 14 of about 2,500 bets".
 
-## Model tuning (user request, 2026-12-29)
-The user sees the 20 reviewed repositories as help for tuning our models, not as proof that they work. Use `docs/repos/*.md` and the pinned, unexecuted copies as a source of ideas, and write our own code.
+## Model tuning
+The 20 reviewed repositories are a source of ideas for tuning our models, not proof that they work. Use `docs/repos/*.md` and the pinned, unexecuted copies as a source of ideas, and write our own code.
 - Tune on accuracy, using only data the project has not reserved. NFL: games before 2026 week 10. Crypto: windows before 2026-12-16. Data after those dates has been used for a final score and may not guide any choice.
 - Log every variant tried, including the ones that failed. More variants means more lucky winners.
 - A tuned model is a new version. It never replaces the frozen forward test or the running play-money rules without a decision by the main agent, and it is judged on games and windows that happen after it is frozen.

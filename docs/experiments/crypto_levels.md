@@ -108,7 +108,7 @@ Primary rule, over 4 cents. Ranges are 99%, resampled by day.
 - July 1 to November 10 is now used up for these ideas, as are the recent weeks.
 
 ## Live desk: rules fixed on 2026-12-29, before its first signal
-Play money only, at the user's request, although the test failed. Code: `kalshiquant/crypto_levels_desk.py`. Expect losses.
+Play money only, by owner decision, although the test failed. Code: `kalshiquant/crypto_levels_desk.py`. Expect losses.
 
 - **Model:** the one that was scored, saved in `reports/crypto_levels_frozen.json` (fitted on 2025-07-08 to 2026-06-30, no Kalshi prices). It is never refitted, and
   the desk calls the test's own functions for the volatility, index gap and forecast.

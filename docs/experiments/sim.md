@@ -1,8 +1,8 @@
 # Play-money simulation: rules fixed on 2026-12-29, before the first bet
 
 Separate $5,000 accounts, one per trading desk. NFL and crypto came first; the other desks are described under "More desks".
-Play money and public prices only: nothing here can place a real order. The limits in `kalshiquant/risk.py` do not apply here, at the user's
-request. Code: `kalshiquant/sim.py` (accounts and rules) and `kalshiquant/desks.py` (the program that runs them).
+Play money and public prices only: nothing here can place a real order. The limits in `kalshiquant/risk.py` do not apply here, by
+design. Code: `kalshiquant/sim.py` (accounts and rules) and `kalshiquant/desks.py` (the program that runs them).
 
 **Expect losses.** Neither formula passed its held-out test. The NFL model was less accurate than the Kalshi price and its test bets
 returned -4.3% (-11.0% to +2.9%). The frozen crypto rules returned +11.3% for BTC (-12.5% to +45.2%) and -11.8% for ETH, with a stricter 4-cent

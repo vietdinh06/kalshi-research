@@ -1,12 +1,54 @@
 # Kalshi research desk
 
-Tests whether public data can beat [Kalshi](https://kalshi.com) prices after fees, and shows the results on a local website. It uses paper money only and contains no code that can place an order.
+Can public data beat the prices on [Kalshi](https://kalshi.com), a US prediction market, after fees? This project builds forecasting models for sports, crypto, weather and gas prices, tests them on data they have never seen, and tracks them live with play money on a local dashboard.
 
-**Status on 2026-12-29: no proven edge.** Three market types made money in testing and can now be rated good, each marked "not proven": Bitcoin 15-minute, NFL receiving yards and NBA spreads.
+It is a research tool. It uses no account or API key, and it contains no code that can place an order.
 
-## Results so far
+**Status, 2026-12-29:** no strategy has shown a proven edge. Three showed a profit in testing that could still be luck, and they are being followed on new data.
 
-Every test sets its rules first, then scores held-out data once, using real bid and ask prices and fees.
+## Architecture
+
+```mermaid
+flowchart TB
+    subgraph sources["Public data, read-only"]
+        direction LR
+        kalshi["Kalshi API<br/>prices, order books, results"]
+        domain["Sports, crypto, weather<br/>and fuel price data"]
+        feeds["News feeds"]
+    end
+
+    subgraph research["Research: once per idea"]
+        direction LR
+        models["Features<br/>and models"] --> test["Chronological test<br/>one held-out run"] --> reports[("Locked reports and<br/>tested rules")]
+    end
+
+    subgraph live["Live: always running"]
+        direction LR
+        forecasts["Live forecasts"] --> verdicts["Trade verdicts<br/>edge, fees, risk limits"]
+        forecasts --> desks["Six play-money desks"]
+        forecasts --> scorecard["Scorecard<br/>our forecasts vs Kalshi"]
+        news["News tracker"]
+    end
+
+    site["Local dashboard<br/>FastAPI, 127.0.0.1 only"]
+
+    kalshi --> research
+    domain --> research
+    kalshi --> live
+    domain --> live
+    feeds --> news
+    reports --> forecasts
+    reports --> verdicts
+    live --> site
+```
+
+Research and live use are kept apart. Each rule is scored once on held-out data, and the live programs then apply it unchanged. The NFL models are refitted as new games arrive, as they were in the test. Results of live play-money bets never change a verdict. More detail: [architecture](docs/ARCHITECTURE.md).
+
+**Built with:** Python 3.13, LightGBM, scikit-learn, pandas, FastAPI, SQLite and Parquet. The dashboard is one HTML page with no front-end framework.
+
+## Results
+
+Each test fixes its rules first, then scores held-out data once, using real bid and ask prices and exact fees.
 
 | Market | Held-out bets | Return after fees | Range | Passed |
 |---|--:|--:|--:|---|
@@ -18,52 +60,71 @@ Every test sets its rules first, then scores held-out data once, using real bid 
 | Daily US gas prices | 76 | -0.6% | -17.0% to +15.8% | No |
 | Daily high temperatures, 20 cities | 10 | -4.8% | -46.6% to +33.1% | No |
 
-We also scanned about 148,000 open Kalshi markets, 25 times over 80 minutes, for prices that contradict each other. None left a profit after fees.
+A result passes only if its whole range is above zero. Ranges are 95% for sports, 97.5% for the 15-minute markets and 99% for price levels, gas and temperatures. The temperature rule almost never found a bet, so its return says little.
 
-A result passes only if its whole range is above zero. That is stricter than the bar for calling a trade good, explained below. Ranges are 95% for sports, 97.5% for the 15-minute markets and 99% for price levels, gas and temperatures. The temperature rule almost never found a bet, so its return says little. Betting our weather model alone lost 10.8% over 1,776 evening bets.
+A separate scan of about 148,000 open markets, repeated 25 times over 80 minutes, looked for prices that contradict each other. None left a profit after fees.
 
-A retuned NFL model was more accurate than the old one in all seven market types on held-out games, clearly so for total points. Kalshi's price was still more accurate in all seven, so it is not an edge. Details: [NFL version 2](docs/experiments/nfl_v2.md).
+### Forecast accuracy
 
-A retuned Bitcoin and Ethereum formula was only 0.18% more accurate than the old one on held-out data (range -0.17% to +0.51%), so the gain is not confirmed. Kalshi's price is still more accurate.
+The models beat simple baselines but not the market:
 
-## The website
+| Forecast | Model | Baseline | Market |
+|---|--:|--:|--:|
+| Starting quarterbacks' passing yards, average miss | 58.5 | 63.7 (recent player average) | not compared |
+| NFL winners picked correctly, 419 games | 63.7% | 52.3% (always the home team) | 66.8% (closing sportsbook line) |
+| NFL contracts one hour before kickoff, AUC | 0.776 | not compared | 0.791 (Kalshi price) |
+| Bitcoin 15-minute direction, AUC | 0.853 | not compared | 0.863 (Kalshi price) |
 
-Runs at http://127.0.0.1:8765 and is reachable only from the same computer.
+The NFL rows are the retuned version 2, on games that played no part in building it. A retuned crypto formula showed no confirmed gain. Full tables, ranges and caveats: [accuracy metrics](docs/METRICS.md).
+
+## How a result is judged
+
+1. The plan is written down and committed before prices are compared with outcomes.
+2. Models are fitted on the oldest data, chosen on later data, and scored once on the newest. The scoring commands refuse a second run.
+3. Every forecast is compared with Kalshi's own price, not only with a simple average.
+4. Simulated trades pay the quoted offer plus fees, and ranges come from resampling whole games or time blocks.
+5. Failures and mistakes stay in the [experiment log](docs/EXPERIMENT_LOG.md).
+
+## Dashboard
+
+Runs at http://127.0.0.1:8765 and is reachable only from the computer it runs on.
 
 | Tab | Shows | State |
 |---|---|---|
 | Trades | A verdict on each contract, and a box to check any Kalshi contract | Live |
 | NFL | Likeliest winners, all games, and trades ranked by chance or value, with price charts | Live |
-| Crypto | Live Bitcoin and Ethereum forecasts against Kalshi's price | Live |
+| Crypto | Bitcoin and Ethereum forecasts against Kalshi's price | Live |
 | Weather | Predicted highs by city against Kalshi's odds | Live. The model lost to Kalshi, so where they differ, trust Kalshi |
-| Trading desks | A separate play-money account and chart for each type of market | Six desks running since 2026-12-29: NFL, crypto, other sports, weather, crypto price levels, gas prices |
-| News | Stories and sentiment for whatever is being tracked | Live since 2026-12-29. Background only; labels are sometimes wrong |
+| Trading desks | A play-money account and chart for each type of market: NFL, crypto, other sports, weather, crypto price levels, gas prices | Live |
+| News | Stories and sentiment for whatever is being tracked | Live. Background only; labels are sometimes wrong |
 | Progress, Signals, Backtest, Repo audit | Build log, raw model output, test results, code reviewed | Live |
 
-Trade verdicts and crypto forecasts use live order-book prices. NFL prices refresh about once a minute.
+Verdicts and the 15-minute crypto forecasts use live order-book prices.
 
-What the verdicts mean:
+### What the verdicts mean
 
-- **Good:** the market type's formula made money on at least 100 held-out bets and in every extra check recorded, and the live price still shows the tested edge after fees. Unless the whole range was above zero, it is marked "not proven": these are the best few of about 30 rules tried, so luck could explain them.
-- **Unproven:** a formula likes it, but that formula lost money in testing, or a risk limit blocks the trade. Not a reason to bet.
+- **Good:** the formula made money on at least 100 held-out bets and in every extra check recorded, and the live price still shows the tested edge after fees. Unless it fully passed its test, it is marked "not proven".
+- **Unproven:** a formula likes it, but that formula lost money in testing, or a risk limit blocks the trade.
 - **Bad:** expected to lose money after fees.
 - **Unknown:** the price is old or data is missing.
 
-A likely winner is not automatically a good bet. A team with a 91.5% chance at 92¢ has to win 93% of the time to break even on a single contract, because the fee is rounded up to 1¢. On a large order it is about 92.5%.
+Bitcoin 15-minute, NFL receiving yards and NBA spreads can currently be rated good, all marked "not proven". That bar was set after the results were known, and these are the best few of about 30 rules tried, so luck could explain them.
 
-## Setup
+A likely winner is not automatically a good bet. A team with a 91.5% chance at 92¢ must win 93% of the time to break even on one contract, because the fee is rounded up to 1¢.
 
-Needs Python 3.13. Developed on macOS; good-trade alerts work only there.
+## Quick start
+
+Needs Python 3.13. Developed on macOS, and the tests also run on Ubuntu. Desktop alerts work only on macOS.
 
 ```bash
 python3.13 -m venv .venv
 .venv/bin/pip install --only-binary=:all: -r requirements.lock
 .venv/bin/python -m kalshiquant.fetch_nfl      # public NFL data
 .venv/bin/python -m pytest -q tests
-.venv/bin/python -m kalshiquant.server         # website
+.venv/bin/python -m kalshiquant.server         # dashboard
 ```
 
-Downloaded data is not in the repository, so on a fresh copy most tabs start empty. Kalshi limits how fast price history can be downloaded; the NFL history took almost two hours.
+Downloaded data is not in the repository, so most tabs start empty. Kalshi limits how fast price history can be downloaded, and the full NFL history takes about two hours.
 
 ## Commands
 
@@ -71,37 +132,49 @@ Run each with `.venv/bin/python -m`.
 
 | Command | Does |
 |---|---|
-| `kalshiquant.server` | Website |
+| `kalshiquant.server` | Dashboard |
 | `kalshiquant.verdict run` / `stop` | Keeps the verdicts up to date and sends alerts for good trades |
 | `kalshiquant.verdict check TICKER yes` | Checks one contract; add a price such as `0.55` if you like |
 | `kalshiquant.scan` | Prices open NFL contracts once |
 | `kalshiquant.desks run` / `stop` | Runs the play-money accounts, which bet without having passed a test |
 | `kalshiquant.scorecard once` | Grades every forecast against Kalshi's price |
 | `kalshiquant.nfl_track run` / `stop` | Logs old, new and Kalshi NFL chances before each kickoff |
-| `kalshiquant.news run` / `stop` | Collects and scores news for whatever is being tracked |
+| `kalshiquant.news run` / `stop` | Collects and scores news |
 | `kalshiquant.record` / `record stop` | Records order books for later tests |
 | `kalshiquant.crypto_live run` / `stop` | Logs crypto forecasts before each result is known |
+| `kalshiquant.metrics` | Recalculates the accuracy figures |
 
 Background programs do not restart after a reboot.
 
+## Repository layout
+
+| Path | Holds |
+|---|---|
+| `kalshiquant/` | Data collection, models, tests of each market, live programs and the web server |
+| `web/` | The dashboard page |
+| `reports/` | Final results and frozen model settings |
+| `tests/` | Automated tests, including checks for look-ahead and order-placing code |
+| `docs/` | Plans, results, design and reviews |
+| `data/` | Downloads, recordings and live state; created locally, never committed |
+
 ## Safety
 
-- No account, API key or login is used. The Kalshi client can only read public market data.
+- The Kalshi client can only read public market data. No login or key is used.
 - A test fails if order-placing code is added anywhere in `kalshiquant/`.
-- Live trading would need the owner's approval and a separate security review.
+- Live trading is out of scope. It would need explicit approval and a separate security review.
 - Reviews have found no critical problems, which is not proof of safety. Open items are in the [security review](docs/SECURITY_REVIEW.md).
 
-## More detail
+## Documentation
 
 | Read | For |
 |---|---|
-| [Experiment log](docs/EXPERIMENT_LOG.md) and [newer experiments](docs/experiments/) | Every plan and result, including failures and mistakes |
+| [Experiment log](docs/EXPERIMENT_LOG.md) and [newer experiments](docs/experiments/) | Every plan and result |
 | [Architecture](docs/ARCHITECTURE.md) and [data dictionary](docs/DATA_DICTIONARY.md) | How the parts fit together |
-| [Accuracy metrics](docs/METRICS.md) | How good the forecasts are, next to simple baselines and Kalshi |
+| [Accuracy metrics](docs/METRICS.md) | How good the forecasts are |
 | [Model validation](docs/MODEL_VALIDATION.md) | How the tests are judged |
 | [Risk policy](docs/RISK_POLICY.md) | Limits on the strict paper account |
 | [Research](docs/RESEARCH.md) and [roadmap](docs/ROADMAP.md) | Sources and what comes next |
 | [Repository audit](docs/REPOSITORY_AUDIT.md) | Outside code that was reviewed, and why none of it runs here |
-| [Agent team](docs/AGENTS.md) | How the work is divided |
+| [Agent team](docs/AGENTS.md) | How development work is divided among AI coding agents |
 
-NFL data comes from [nflverse](https://github.com/nflverse/nflverse-data) (CC BY 4.0). This is a research project, not financial advice.
+NFL data comes from [nflverse](https://github.com/nflverse/nflverse-data) (CC BY 4.0). This is a research project, not affiliated with Kalshi and not financial advice.

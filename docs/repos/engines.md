@@ -120,4 +120,4 @@ Traps in these repositories:
 - **Oracle3's model:** no gain where spreads are tight enough to trade. Its arbitrage checks overlap with our `consistency.py`. By its fee math, a
   two-contract gap at mid prices needs more than about 3.5 cents to survive Kalshi fees.
 - **Trade shuffling as proof of skill, and Sharpe-ratio scores:** poor fits for bets that settle at 0 or 1 dollar.
-- **Freqtrade's loss-streak pauses:** the main account already stops at a 10% drop, and the user asked for no guardrails on the play-money accounts.
+- **Freqtrade's loss-streak pauses:** the main account already stops at a 10% drop, and the play-money accounts have no guardrails by design.

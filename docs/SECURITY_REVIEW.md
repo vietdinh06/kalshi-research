@@ -9,12 +9,12 @@ Three medium and nine low problems were confirmed.
 ## Medium
 
 ### M1. The key file sits in the project folder, behind a partial block
-- **Where:** `.claude/settings.json:3`; `viet.txt` in the project root (mode 600, ignored, never tracked).
-- **How it goes wrong:** the only technical block is `Read(./viet.txt)`. Claude Code's documentation says such rules cover its file tools and
+- **Where:** `.claude/settings.json:3`; a private key file in the project root (mode 600, ignored, never tracked).
+- **How it goes wrong:** the only technical block is a read rule for that file. Claude Code's documentation says such rules cover its file tools and
   recognised commands such as `cat`, but not `grep -r` over the folder or a Python script that opens the file. An agent, a folder-wide
   scanner or any package run from this folder can still read the key. Nothing in the project uses it.
-- **Fix (user):** move the file out of the project, ideally into a password manager or Keychain. Replace the key if it may have been read.
-- **Fix (main agent, with the user's approval because it changes settings):** enable the Claude Code sandbox with a read block on the
+- **Fix (project owner):** move the file out of the project, ideally into a password manager or Keychain. Replace the key if it may have been read.
+- **Fix (main agent, with the owner's approval because it changes settings):** enable the Claude Code sandbox with a read block on the
   file and no unsandboxed retry. Add deny rules for `.env*`, `*.pem` and `*.key`.
 
 ### M2. `stop` can end an unrelated program
@@ -34,7 +34,7 @@ Three medium and nine low problems were confirmed.
   `"/portfolio/" + "orders"` path and a `KALSHI-ACCESS-SIGNATURE` header; a file in a `kalshiquant` subfolder containing all three banned
   strings; and a file in a new `scripts/` folder.
 - **Fix (main agent):** check every tracked `.py` file by syntax tree. Allow `httpx` only in named modules and only `.get`; ban `.request`, `.send`,
-  `.stream`, `.put`, `.delete`, `.post`, other network libraries, signing libraries, `headers=`/`auth=` arguments, `KALSHI-ACCESS` and `viet.txt`.
+  `.stream`, `.put`, `.delete`, `.post`, other network libraries, signing libraries, `headers=`/`auth=` arguments, `KALSHI-ACCESS` and the key file's name.
   Put a host and path allowlist inside the client, and test that `/portfolio` is refused. Such a test catches mistakes, not a determined
   author; keeping the key off this machine (M1) is the stronger control.
 
@@ -76,7 +76,7 @@ Three medium and nine low problems were confirmed.
 ### L6. Other secret file types are not ignored
 - **Where:** `.gitignore:1-6`; `.github/workflows/pr.yml:29`.
 - **Evidence:** `git check-ignore` does not match `key.p8`, `id_rsa`, `kalshi_key`, `credentials.json`, `x.ipynb` or `.claude/settings.local.json`. The CI
-  name check covers only `viet.txt`, `.pem` and `.key`, and it would pass if `git log` itself failed.
+  name check covers only the known key file, `.pem` and `.key`, and it would pass if `git log` itself failed.
 - **Fix (main agent):** add those names plus `*.p12` and `*.pfx` to both places, and make the CI step fail when `git log` fails.
 
 ### L7. Some CI tools are not pinned
@@ -121,7 +121,7 @@ Semgrep 1.190.0, metrics off: 0 findings, but it ran no JavaScript rules on the 
 
 ## Not checked
 - Parquet and SQLite files under `data/` for personal details; their writers were read instead.
-- The contents of `viet.txt`, whether the key was ever exposed, and what it can do.
+- The contents of the key file, whether the key was ever exposed, and what it can do.
 - Uncommitted work: `verdict.py`, `weather.py`, and changes to `server.py` and `web/`.
 - The source code of installed packages, and flaws in parquet or CSV parsing beyond published advisories.
 - A real DNS-rebinding attack in a browser, a real disk-full failure, and an actual pid reuse by macOS (M2 used a substituted pid).
@@ -131,5 +131,5 @@ Semgrep 1.190.0, metrics off: 0 findings, but it ran no JavaScript rules on the 
 ## Status after the review (main agent, 2026-12-29)
 - **Fixed:** M2 (`kalshiquant/pid.py` checks the program before signalling it), M3 (syntax-tree test plus a public-path allowlist in the client), L5 (pid files are released after a failure), L6, L8. L7 partly: the CI tools are pinned, but the lock file still has no hashes.
 - **With the dashboard agent:** L1, L2, L3.
-- **Fixed for the project folder:** M1. With the user's approval, `viet.txt` was moved unopened to `~/.kalshi-private/`. Programs run under the user's account could still read it there.
+- **Fixed for the project folder:** M1. With the owner's approval, the key file was moved unopened to a private folder outside the project. Programs run under the same account could still read it there.
 - **Open:** L4 (download size caps), L9 (accepted; no model file is ever loaded).
