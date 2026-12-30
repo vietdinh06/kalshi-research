@@ -240,3 +240,8 @@ Judge the new bar only on calls made after this time, in `data/live/verdicts.jso
 
 ## Metrics extended to the retuned models, 2026-12-29
 Describes already-scored periods only; selects nothing. Old figures reproduced exactly. Passing yards first showed 21.9% below the baseline; 8.1% among starting quarterbacks, because the baseline does not know who starts. Report the 8.1%.
+
+## Weather version 2: plan fixed on 2026-12-30 UTC, before any new source was compared with outcomes
+- Adds the European model, local National Weather Service forecasts, NOAA station guidance, three global models and same-day station readings to version 1's single source.
+  16 variants, chosen on 2026-04-01 to 06-30, validated on 2026-07-01 to 09-30 (days version 1 has already seen). Version 1's final period is not used.
+- The fair test is a live log beside version 1 and Kalshi, judged once after 60 market days. No bets. Full plan: `docs/experiments/weather_v2.md`.
