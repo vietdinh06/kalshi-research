@@ -27,9 +27,9 @@ def test_profit_of_each_side_by_hand():
     m = NS(family="KXWTI", ticker="T", event_ticker="E", close=1e6, value=1.0, settled=1e6)
     t = pd.DataFrame([("T", 10.0, .40, 5.0, True), ("T", 20.0, .45, 5.0, True)], columns=["ticker", "ts", "yes", "count", "taker_yes"])
     b = M.finish(pd.DataFrame(M.bets_of(m, t), columns=M.COLS)).set_index("variant")
-    assert b.loc["maker_average", ["side", "win"]].tolist() == ["no", 0.0] and b.loc["maker_average", "price"] == pytest.approx(.575)
-    assert b.loc["maker_worst", "price"] == pytest.approx(.60)  # only the 60-cent bid was run over; nothing traded through 55
-    assert b.loc["taker", "side"] == "yes" and b.loc["taker", "pnl"] == pytest.approx(1 - .425 - .0172)  # fee on 100 contracts, rounded up
+    assert b.loc["maker_average", ["side", "win"]].tolist() == ["no", 0.0] and b.loc["maker_average", "price"] == pytest.approx(.60)
+    assert b.loc["maker_worst", "price"] == pytest.approx(.60)  # the 60-cent bid was run over; nothing traded through 55
+    assert b.loc["taker", "side"] == "yes" and b.loc["taker", "pnl"] == pytest.approx(1 - .40 - .0168)  # fee on 100 contracts, rounded up
     assert b.loc["maker_average", "fee"] == 0
 
 
@@ -71,3 +71,19 @@ def test_the_final_period_is_scored_once(monkeypatch, tmp_path):
     monkeypatch.setattr(M, "REPORT", p)
     with pytest.raises(SystemExit):
         M.main("final")
+
+
+def test_fair_prices_show_no_profit():
+    """Averaging over a price range once gave about +4 cents in the cheap ranges and -5 in the dear ones."""
+    from scipy.stats import norm
+    r, out, n = np.random.default_rng(5), [], 80
+    for i in range(4000):
+        w, u = np.r_[0, np.cumsum(r.normal(size=n))] / np.sqrt(n), np.arange(n) / n
+        p = np.clip(np.round(norm.cdf(w[:n] / np.sqrt(1 - u)), 2), .01, .99)
+        t = pd.DataFrame(dict(ticker="T", ts=1e9 + u * 18000, yes=p, count=1.0, taker_yes=r.random(n) < .5))
+        out += M.bets_of(NS(family="KXWTI", ticker=f"T{i}", event_ticker=f"E{i}", close=1e9 + 18000, value=float(w[-1] > 0), settled=1e9 + 18000), t)
+    b = M.finish(pd.DataFrame(out, columns=M.COLS))
+    for v, top in (("maker_average", .02), ("taker", .02), ("maker_worst", 0)):
+        g = b[b.variant == v]
+        gross = (g.pnl + g.fee / M.QTY).groupby(g.bucket).mean()
+        assert gross.max() < top, (v, gross)

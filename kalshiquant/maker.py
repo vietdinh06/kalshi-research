@@ -110,14 +110,15 @@ def swept(ts, price):
 
 
 def bets_of(m, t):
-    """Average fill per variant and cell for one market. `price` is what the bettor pays for its own side."""
+    """One order per variant and cell in one market, at its first fill. `price` is what the bettor pays for its own side.
+    Never average over the cell: later, lower prices would leak in, which showed 4 cents of false profit on simulated fair prices."""
     out = []
     ph = phase(m.family, m.ticker, m.close, t.ts.to_numpy())
     for taker_yes in (True, False):
         k = (t.taker_yes == taker_yes).to_numpy()
         if not k.any():
             continue
-        ts, yes, n = t.ts.to_numpy()[k], t.yes.to_numpy()[k], t["count"].to_numpy()[k]
+        ts, yes = t.ts.to_numpy()[k], t.yes.to_numpy()[k]
         own = 1 - yes if taker_yes else yes  # the maker's side and price
         run = swept(ts, own)
         for variant, side_yes, price, use in (("maker_worst", not taker_yes, own, run), ("maker_average", not taker_yes, own, run | True),
@@ -126,7 +127,7 @@ def bets_of(m, t):
             ok = use & (cell > 0) & (cell < len(EDGES))
             for c, p in {(c, p) for c, p in zip(cell[ok], ph[k][ok])}:
                 z = ok & (cell == c) & (ph[k] == p)
-                out.append((variant, m.ticker, m.event_ticker, m.family, "yes" if side_yes else "no", int(c), p, float(np.average(price[z], weights=n[z])),
+                out.append((variant, m.ticker, m.event_ticker, m.family, "yes" if side_yes else "no", int(c), p, float(price[np.argmax(z)]),
                             m.value if side_yes else 1 - m.value, m.close, m.settled))
     return out
 

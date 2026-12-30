@@ -270,3 +270,18 @@ taker fee. Published work on 300,000 Kalshi contracts finds that makers lose far
   self-tuning applied to takers with fees.
 - **Pass:** at least 100 final bets, 95% range of the return above zero (resampling whole days), and luck below 5% after counting three variants. A pass would
   still need a forward test on live order books, because trade records cannot show our own effect on the queue.
+
+### Self-tuning maker rule: August pipeline check, 2026-12-30, and one bug fixed before the final period was looked at
+- **Bug:** a bet's price was the average fill over a market's whole stay in a price range. A price that falls through the range then gets later, cheaper
+  fills it could not have waited for. On simulated fair prices this showed about +4 cents a contract in the cheap ranges and -5 in the dear ones, and the
+  self-tuning picked exactly those. August showed a false +12.8% in the worst case.
+- **Fix:** one order per range at its first fill. Simulated fair prices now show zero for average fills and a loss for worst-case fills. A test keeps it so.
+- **August after the fix** (chosen by the rule; range from resampling days):
+
+| Variant | Bets | Return | All cells, no choosing |
+|---|---|---|---|
+| Maker, worst case (primary) | 1,378 | +0.4% (-5.9% to +6.8%) | -0.2% (-1.1% to +0.8%) |
+| Maker, average case | 5,781 | +4.0% (+0.5% to +7.3%), luck 5.3% | +3.3% (+2.6% to +4.0%) |
+| Taker with fees | 19 | -4.5% | -5.4% (-6.0% to -4.8%) |
+
+- Nothing else in the plan changed. The rule, cells and pass mark are as fixed before the data was compared.
