@@ -115,14 +115,17 @@ Play money only, by owner decision, although the test failed. Code: `kalshiquant
 - **Times:** the test's: 45 and 20 minutes before an hourly close, 4 hours and 1 hour before the 5 PM close. The desk makes no requests in between.
 - **Rule for the account:** more than 4 cents after fees, spread at most 5 cents, one bet per event.
 - **No row** when an exchange minute is missing in the past day, DVOL is over 3 hours old, the index gap is over 2 hours old, the quote is one-sided or
-  wide, or the answer would come more than 9 seconds after the decision minute.
+  wide, or the answer would come more than 8 seconds after the decision minute.
 
 ### Differences from the test
 - The test tried one strike per event, picked by hash from four distances (-1, -0.5, +0.5, +1 standard deviations). The desk offers all four, and the account takes
   the largest edge. That bets more often and favours the strikes where the model is most wrong, so its return is not a repeat of the test.
 - Stakes are half Kelly, not a flat $50.
-- Quotes are read about 3 seconds after the minute, not at it.
-- At :00 and :15 the newest 15-minute strike may not be published in time. The previous ones are then used, which the test's 2-hour limit allows.
+- Quotes are read about 2 to 6 seconds after the minute, from the order book, not at the minute.
+- At :00 and :15 the 15-minute strike set at that same moment is not published in time, so the desk uses the ones before it. The test had it, which was slightly
+  optimistic. The effect on a chance is under 0.5 cents in the check below.
+- The last three minutes of prices are built from Coinbase trades, not candles. Live candles turned out to be missing or partial for a while after a minute ends,
+  partly because Coinbase serves saved copies. A minute counts only when a later trade proves it is over, so an unfinished price is never used.
 
 ### Live inputs against the test's
 - 12 recent decision minutes, 24 forecasts, 2026-12-27 to 12-28, inputs downloaded again the way the desk does: every chance equals the test's. Leaving out

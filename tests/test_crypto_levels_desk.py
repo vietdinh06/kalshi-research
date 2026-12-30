@@ -17,27 +17,41 @@ def bars(coin, end, n=2400, hole=()):
 
 
 class Http:
-    """Coinbase and Deribit. `now` lets a test hold back minutes that are not finished."""
-    def __init__(self, clock, hole=(), iv_age=0):
-        self.clock, self.hole, self.iv_age, self.b = clock, hole, iv_age, {c: bars(c, MARK + 3600, 3600, hole) for c in PX}
+    """Coinbase and Deribit. Only shows trades that have happened, and a bar's candle once the bar has started."""
+    def __init__(self, clock, hole=(), iv_age=0, copy_age=0, trade_lag=0, busy=False, candle_lag=0):
+        self.clock, self.hole, self.iv_age, self.copy_age, self.trade_lag, self.busy, self.candle_lag = clock, hole, iv_age, copy_age, trade_lag, busy, candle_lag
+        self.b, self.asked = {c: bars(c, MARK + 3600, 3600, hole) for c in PX}, []
 
     def get(self, url, params):
+        self.asked.append((url, tuple(params.items())))
+        head = {}
         if "deribit" in url:
             end = params["end_timestamp"] // 1000 - self.iv_age
-            data = [[t * 1000, 0, 0, 0, 40.0] for t in range(end // 3600 * 3600 - 30 * 3600, end + 1, 3600)]
-            body = dict(result=dict(data=data))
+            body = dict(result=dict(data=[[t * 1000, 0, 0, 0, 40.0] for t in range(end // 3600 * 3600 - 30 * 3600, end + 1, 3600)]))
+        elif url.endswith("trades"):
+            c, now = url.split("/")[-2][:3], self.clock() - self.trade_lag
+            if "after" in params:
+                now = params["after"] - .5  # a trade's number is its time here
+            b, step = self.b[c], .02 if self.busy else 1
+            body = [dict(trade_id=t, time=iso_ms(t), price=str(b[int(t // 60 * 60)][4])) for t in (now - step * i for i in range(200)) if int(t // 60 * 60) in b]
         else:
             a, b = (int(pd.Timestamp(params[k]).timestamp()) for k in ("start", "end"))
-            body = [v for t, v in self.b[url.split("/")[-2][:3]].items() if a <= t <= min(b, self.clock())]
-        return httpx.Response(200, json=body, request=httpx.Request("GET", url))
+            body, head = [v for t, v in self.b[url.split("/")[-2][:3]].items() if a <= t <= min(b, self.clock() - self.candle_lag)], {"age": str(self.copy_age)}
+        return httpx.Response(200, json=body, headers=head, request=httpx.Request("GET", url))
+
+
+iso_ms = lambda t: pd.Timestamp(t, unit="s").strftime("%Y-%m-%dT%H:%M:%S.%fZ")
 
 
 class Api:
-    def __init__(self, bid=.40, ask=.42, status="active"):
-        self.bid, self.ask, self.status, self.calls = bid, ask, status, []
+    def __init__(self, bid=.40, ask=.42):
+        self.bid, self.ask, self.calls = bid, ask, []
 
     def get(self, path, **kw):
-        self.calls.append(kw)
+        self.calls.append(path)
+        if path.endswith("orderbooks"):
+            side = lambda p: [[f"{p:.4f}", "10.00"], ["0.0100", "5.00"]] if p > 0 else []
+            return dict(orderbooks=[dict(ticker=t, orderbook_fp=dict(yes_dollars=side(self.bid), no_dollars=side(1 - self.ask))) for t in kw["tickers"]])
         if "series_ticker" in kw:
             c = kw["series_ticker"][2:5]
             return dict(markets=[dict(open_time=iso(t), floor_strike=PX[c]) for t in range(kw["min_close_ts"] // 900 * 900, kw["max_close_ts"] - 900, 900)])
@@ -45,13 +59,14 @@ class Api:
         for t in kw["tickers"].split(","):
             c = t[2:5]
             if "15M" in t:
-                out += [dict(ticker=t, event_ticker=t[:-3], open_time=iso(o), floor_strike=PX[c]) for o in range(MARK - 3600, MARK + 1, 900) if D.window(c, o) == t]
-            elif float(t.split("-T")[1]) % (100 if c == "BTC" else 5) > 1:
-                out.append(dict(ticker=t, event_ticker=t.split("-T")[0], floor_strike=float(t.split("-T")[1]), status=self.status, yes_bid_dollars=str(self.bid), yes_ask_dollars=str(self.ask)))
+                out += [dict(ticker=t, event_ticker=t[:-3], open_time=iso(o), floor_strike=PX[c]) for o in range(MARK - 3600, MARK, 900) if D.window(c, o) == t]
+            else:
+                out.append(dict(ticker=t, event_ticker=t.split("-T")[0], floor_strike=float(t.split("-T")[1])))
         return dict(markets=out)
 
 
 def feed(start=MARK - 100, http=None, api=None, slow=0):
+    """`slow` seconds are lost on every wait."""
     now = [float(start)]
     clock = lambda: now[0]
     def sleep(s):
@@ -85,7 +100,7 @@ def test_rows_are_complete_and_one_event_per_coin():
     assert d["edge"] == .04 and "-3.0%" in d["note"] and "174 bets" in d["note"] and "-22.5% to +20.5%" in d["note"]
     assert {r["event"] for r in d["rows"]} == {"KXBTCD-26DEC2811", "KXETHD-26DEC2811"} and 4 <= len(d["rows"]) <= 8
     for r in d["rows"]:
-        assert 0 < r["chance"] < 1 and r["forecast_ts"] == MARK and 0 <= r["quote_ts"] - MARK < 9 and r["closes"] == MARK + 2700 and r["plain_no"]
+        assert 0 < r["chance"] < 1 and r["forecast_ts"] == MARK and 0 <= r["quote_ts"] - MARK < 8 and r["closes"] == MARK + 2700 and r["plain_no"]
     b = sorted((r for r in d["rows"] if "BTC" in r["ticker"]), key=lambda r: float(r["ticker"].split("-T")[1]))
     assert all(x["chance"] >= y["chance"] for x, y in zip(b, b[1:]))  # a higher level is never likelier
     json.dumps(d, allow_nan=False)
@@ -105,11 +120,25 @@ def test_quiet_between_decisions():
 
 def test_a_missing_minute_means_no_row():
     assert run(http=dict(hole=(MARK - 60,)))[0]["rows"] == []
+    assert run(http=dict(hole=(MARK - 300,)))[0]["rows"] == []
     assert run(http=dict(hole=(MARK - 600 * 60,)))[0]["rows"] == []
 
 
 def test_an_old_volatility_index_means_no_row():
     assert run(http=dict(iv_age=5 * 3600))[0]["rows"] == []
+
+
+def test_one_failed_volatility_request_is_tried_again():
+    f, now = feed()
+    f.signals()
+    real, left = f.dvol, [2]
+    def dvol(c, m):
+        left[0] -= 1
+        if left[0] >= 0:
+            raise httpx.HTTPError("busy")
+        return real(c, m)
+    f.dvol, now[0] = dvol, MARK - 3
+    assert {r["ticker"][2:5] for r in f.signals()["rows"]} == {"BTC", "ETH"}
 
 
 def test_late_or_unprepared_means_no_row():
@@ -118,7 +147,57 @@ def test_late_or_unprepared_means_no_row():
     assert f.signals()["rows"] == [] and not f.api.calls
 
 
-@pytest.mark.parametrize("q", [dict(bid=0), dict(ask=1), dict(bid=.40, ask=.46), dict(status="closed")])
+def test_an_unfinished_minute_is_never_used():
+    """No trade after the minute yet means it may still change."""
+    assert run(http=dict(trade_lag=30))[0]["rows"] == []
+    d, f, now = run(http=dict(trade_lag=3))  # shown late, but in time
+    assert d["rows"] and now[0] - MARK >= 3
+
+
+def test_last_minutes_come_from_trades():
+    f, now = feed(MARK + 2)
+    b = f.last_bars("BTC", MARK)
+    assert b == {t: f.http.b["BTC"][t][:5] + [0.0] for t in (MARK - 60, MARK - 120, MARK - 180)}
+    assert run(http=dict(candle_lag=150))[0]["rows"]  # candles two minutes behind do not matter
+    assert run(http=dict(candle_lag=300))[0]["rows"] == []
+    f, now = feed(MARK + 2, http=dict(busy=True))
+    assert f.last_bars("BTC", MARK) is None  # too many trades to reach the start of the first minute
+
+
+def test_an_old_copy_of_the_candles_is_refused():
+    f, now = feed(MARK + 2, http=dict(copy_age=60))
+    with pytest.raises(httpx.HTTPError):
+        f.candles("BTC", MARK - 900, MARK - 120)
+    assert len(feed(MARK + 2, http=dict(copy_age=30))[0].candles("BTC", MARK - 900, MARK - 120)) == 14
+
+
+def test_a_refused_copy_does_not_block_the_preparation():
+    """Coinbase returns the same saved copy for the same address for five minutes, so asking again must use another address."""
+    f, now = feed()
+    real, saved = f.http.get, {}
+    def get(url, params):
+        r, key = real(url, params), (url, tuple(params.items()))
+        if url.endswith("candles") and (key in saved or now[0] == MARK - 100):
+            saved[key] = 1
+            r.headers["age"] = "200"
+        return r
+    f.http.get = get
+    with pytest.raises(httpx.HTTPError):
+        f.signals()
+    now[0] += 5
+    f.signals()
+    assert f.ready[0] == MARK and set(f.ready[1]) == {"BTC", "ETH"}
+    now[0] = MARK - 3
+    assert f.signals()["rows"]
+
+
+def test_no_address_is_asked_twice_around_the_decision():
+    d, f, now = run(http=dict(trade_lag=3))
+    asked = [x for x in f.http.asked if "coinbase" in x[0]]
+    assert len(asked) == len(set(asked))
+
+
+@pytest.mark.parametrize("q", [dict(bid=0), dict(ask=1), dict(bid=.40, ask=.46)])
 def test_unusable_quotes_are_left_out(q):
     assert run(api=Api(**q))[0]["rows"] == []
 

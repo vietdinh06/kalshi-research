@@ -17,9 +17,10 @@ from .kalshi import Kalshi
 FROZEN = ROOT / "reports" / "crypto_levels_frozen.json"
 ET = ZoneInfo("America/New_York")
 TARGETS = (-1, -.5, .5, 1)          # the distances the test sampled, in forecast standard deviations
-SPREAD, EVERY = .05, 5
+SPREAD, EVERY, SETTLE = .05, 5, 20    # SETTLE: seconds before a finished candle is trusted
 BARS, STRIKES = 1800, 64            # minutes and 15-minute strikes kept: a day of volatility plus the wait since the first decision
-PREP, FIRE, RETRY, LATE = 150, 2.5, 6.0, 9.0  # seconds before the minute, and after it: first try, last try, too late
+PREP, FIRE, RETRY, LATE = 150, 1.0, 5.0, 8.0  # seconds before the minute, and after it: first try, last try, too late
+OLD, TAIL, PAGES = 240, 3, 8        # seconds before the minute where the slow download stops; last minutes taken from trades; most pages of trades
 RULE = ("At 45 and 20 minutes before each hour, and 4 hours and 1 hour before 5 PM New York, compares a volatility forecast with the Kalshi price "
         "and bets when that leaves more than 4 cents after fees.")
 NOTE = ("Play money. This rule failed its test: 174 bets returned -3.0% (99% range -22.5% to +20.5%), and the forecast was no more accurate than Kalshi's price, "
@@ -103,16 +104,40 @@ class Feed:
             api = Kalshi(.3)
             api.lim.lo, api.lim.hi = .1, .3  # the shared client would otherwise speed up over time
         self.api, self.http, self.clock, self.sleep = api, http or httpx.Client(timeout=4), clock, sleep
-        self.frozen, self.ready, self.done, self.rows = moves(), None, None, []
+        self.frozen, self.ready, self.done, self.rows, self.tries = moves(), None, None, [], 0
 
-    def candles(self, coin, end, n=1):
+    def candles(self, coin, first, last, n=300):
+        """Finished one-minute bars that start in [first, last]. Coinbase saves answers by address for five minutes, so a copy saved
+        too soon after the last bar is refused. n, the most bars per request, changes the address."""
         f = lambda t: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
         out = {}
-        for i in range(n):
-            e = end - 60 - i * 300 * 60
-            r = self.http.get(f"https://api.exchange.coinbase.com/products/{coin}-USD/candles", params=dict(granularity=60, start=f(e - 299 * 60), end=f(e))).raise_for_status()
-            out |= {int(b[0]): b for b in r.json() if b[0] < end}  # the minute still running is not finished, so it is not used
+        for a in range(first, last + 1, n * 60):
+            b = min(a + (n - 1) * 60, last)
+            r = self.http.get(f"https://api.exchange.coinbase.com/products/{coin}-USD/candles", params=dict(granularity=60, start=f(a), end=f(b))).raise_for_status()
+            if self.clock() - float(r.headers.get("age") or 0) < b + 60 + SETTLE:
+                raise httpx.HTTPError("old copy of the candles")
+            out |= {int(x[0]): x for x in r.json()}
         return out
+
+    def last_bars(self, coin, minute, i=0):
+        """The bars of the last TAIL minutes, built from trades, because Coinbase's candles can be missing or partial for minutes after they end.
+        None unless a later trade shows the last minute is complete and the list reaches back to the start of the first."""
+        url, first = f"https://api.exchange.coinbase.com/products/{coin}-USD/trades", minute - TAIL * 60
+        at = lambda x: datetime.fromisoformat(x["time"].replace("Z", "+00:00")).timestamp()
+        t = self.http.get(url, params=dict(limit=1000 - i)).raise_for_status().json()  # a new address on every try, so no saved copy
+        if not t or at(t[0]) < minute:
+            return None
+        for _ in range(PAGES):
+            if at(t[-1]) < first:
+                break
+            t += self.http.get(url, params=dict(limit=1000, after=t[-1]["trade_id"])).raise_for_status().json()
+        else:
+            return None
+        out = {}
+        for x in t:  # newest first
+            if first <= at(x) < minute:
+                out.setdefault(int(at(x)) // 60 * 60, []).append(float(x["price"]))
+        return {m: [m, min(p), max(p), p[-1], p[0], 0.0] for m, p in out.items()}
 
     def dvol(self, coin, minute):
         """(time the hour ended, value), finished hours only."""
@@ -121,84 +146,83 @@ class Feed:
         return [(x[0] // 1000 + 3600, x[4]) for x in j["result"]["data"] if x[0] // 1000 + 3600 <= minute]
 
     def prepare(self, minute):
-        """Everything slow, before the decision minute."""
-        old, strikes, listed = {}, {}, {}
+        """Everything slow, before the decision minute: a day of bars, past strikes and the contracts near each target."""
+        old, strikes, listed, asof = {}, {}, {}, minute - OLD
+        want, near_by = [], {}
+        self.tries += 1  # a new address on every try: the same one would return the same refused copy
         for c in GRID:
-            old[c] = self.candles(c, minute - 120, BARS // 300)
+            old[c] = self.candles(c, minute - BARS * 60, asof - 60, 300 - self.tries % 60)
             r = self.api.get("/markets", series_ticker=f"KX{c}15M", status="settled", min_close_ts=minute - STRIKES * 900, max_close_ts=minute, limit=200)
             strikes[c] = {T(m["open_time"][:19]): float(m["floor_strike"]) for m in r["markets"] if m.get("floor_strike")}
-            for kind, close, _, _ in due(minute):
+            want += [window(c, minute // 900 * 900 - 900 * i) for i in range(4)]  # the latest windows are not settled yet
+            k = model(asof, old[c], self.dvol(c, asof), strikes[c], self.frozen[c])
+            for x in due(minute):
+                kind, close, _, first = x
+                e = name(c, close)
                 if kind == "5 PM":
-                    e = name(c, close)
                     listed[e] = [m for m in (self.api.get("/markets", event_ticker=e, limit=1000) or {}).get("markets", [])
-                                 if m["strike_type"] == "greater" and T(m["open_time"][:19]) <= close - LEFT[kind][0] * 60]
+                                 if m["strike_type"] == "greater" and T(m["open_time"][:19]) <= close - first * 60]
+                else:
+                    f = k.at([min(asof, close - first * 60)], first).iloc[0]
+                    span = np.arange(-1.6, 1.61, .2) if f.notna().all() else []  # wide enough for the price to move before the decision
+                    near_by[e] = [near(e, f.px * np.exp(t * f.width), g) for t in span for g in GRID[c]]
+        want = list(dict.fromkeys(want + [t for v in near_by.values() for t in v]))
+        got = [m for i in range(0, len(want), 100) for m in self.api.get("/markets", tickers=",".join(want[i:i + 100]), limit=1000)["markets"]]
+        for m in got:
+            if "15M-" in m["ticker"]:
+                if m.get("floor_strike"):
+                    strikes[m["ticker"][2:5]][T(m["open_time"][:19])] = float(m["floor_strike"])
+            else:
+                listed.setdefault(m["event_ticker"], []).append(m)
         self.ready = (minute, old, strikes, listed)
 
     def newest(self, minute):
-        """Last bars and DVOL for both coins at once. Tries again until every coin's last minute is published or time is up."""
-        old = self.ready[1]
-        bars, iv = {}, {}
+        """Bars and DVOL for both coins at once. A coin whose last minute cannot be shown to be complete in time gets no bars."""
+        old, bars, iv = self.ready[1], {}, {}
 
         def one(c):
-            while True:
+            i, mid, end = 0, {}, minute - (TAIL + 1) * 60
+            while self.clock() <= minute + RETRY:
                 try:
-                    bars[c] = old[c] | self.candles(c, minute)
-                    if minute - 60 in bars[c] or self.clock() > minute + RETRY:
-                        break
-                except httpx.HTTPError:
-                    if self.clock() > minute + RETRY:
+                    if end not in mid:  # an answer can lack the newest bar, so ask again at another address
+                        mid = self.candles(c, minute - (17 + i) * 60, end)
+                    if end in mid and (b := self.last_bars(c, minute, i)):
+                        bars[c] = old[c] | mid | b
                         return
+                except httpx.HTTPError:
+                    pass
+                i += 1
                 self.sleep(.5)
 
         def vol(c):
-            try:
-                iv[c] = self.dvol(c, minute)
-            except httpx.HTTPError:
-                iv[c] = []
+            iv[c] = []  # no value means no row
+            while not iv[c] and self.clock() <= minute + RETRY:
+                try:
+                    iv[c] = self.dvol(c, minute)
+                    return
+                except httpx.HTTPError:
+                    self.sleep(.5)
         with ThreadPoolExecutor(4) as ex:
             list(ex.map(lambda f: f[0](f[1]), [(f, c) for f in (one, vol) for c in GRID]))
         return bars, iv
 
+    def books(self, tickers):
+        """{ticker: (best YES bid, best YES offer)} from the order books, which Kalshi does not serve from a cache."""
+        best = lambda b, k: max((float(p) for p, _ in b["orderbook_fp"].get(k) or []), default=0.0)
+        got = self.api.get("/markets/orderbooks", tickers=tickers)["orderbooks"] if tickers else []
+        return {b["ticker"]: (best(b, "yes_dollars"), round(1 - best(b, "no_dollars"), 6)) for b in got}
+
     def fire(self, minute):
-        """Forecasts for one decision minute."""
+        """Forecasts for one decision minute, with one Kalshi request."""
         _, _, strikes, listed = self.ready
         bars, iv = self.newest(minute)
-        strikes, want, k = {c: dict(s) for c, s in strikes.items()}, [], {}
-        opens = [minute // 900 * 900 - 900 * i for i in range(3)]  # the latest windows are not settled yet
-        for c in GRID:
-            if minute - 60 not in bars.get(c, {}):
-                continue
-            want += [window(c, o) for o in opens]
-            k[c] = model(minute, bars[c], iv[c], strikes[c], self.frozen[c])
-            for x in due(minute):
-                want += self.names(c, x, k[c], listed)
-        if not want:
-            return []
-        want, sent = list(dict.fromkeys(want))[:200], self.clock()  # before the request, so a quote is never called newer than it is
-        got = {}
-        for i in range(0, len(want), 100):
-            got |= {m["ticker"]: m for m in self.api.get("/markets", tickers=",".join(want[i:i + 100]), limit=1000)["markets"]}
+        k = {c: model(minute, bars[c], iv[c], strikes[c], self.frozen[c]) for c in GRID if c in bars}
+        chosen = [(c, x, m) for c in k for x in due(minute) for m in choose(k[c], x, listed.get(name(c, x[1]), []))]
+        sent = self.clock()  # before the request, so a quote is never called newer than it is
+        q = self.books([m["ticker"] for _, _, m in chosen])
         if self.clock() > minute + LATE:
             return []
-        rows = []
-        for c in k:
-            strikes[c] |= {T(m["open_time"][:19]): float(m["floor_strike"]) for o in opens if (m := got.get(window(c, o))) and m.get("floor_strike")}
-            k[c] = model(minute, bars[c], iv[c], strikes[c], self.frozen[c])
-            for x in due(minute):
-                ms = [m for m in got.values() if m["event_ticker"] == name(c, x[1])]
-                rows += [r for m in choose(k[c], x, ms) if (r := row(c, x, k[c], m, minute, sent))]
-        return rows
-
-    def names(self, c, x, k, listed):
-        """Contracts close to each target. A few spares each, because the final target moves a little with the newest strike."""
-        kind, close, _, _ = x
-        e, out = name(c, close), []
-        for level in levels(k, x):
-            if kind == "5 PM":
-                out += [m["ticker"] for m in sorted(listed.get(e, []), key=lambda m: (abs(float(m["floor_strike"]) - level), m["ticker"]))[:3]]
-            else:
-                out += [near(e, level + j * s, s) for s in GRID[c] for j in (-1, 0, 1)]
-        return out
+        return [r for c, x, m in chosen if (r := row(c, x, k[c], m, q.get(m["ticker"]), minute, sent))]
 
     def signals(self):
         """Quick and without requests except around a decision minute. Rows stay up, with their own times, until the next decision or their close."""
@@ -234,11 +258,11 @@ def choose(k, x, ms):
     return list(out.values())
 
 
-def row(c, x, k, m, minute, sent):
+def row(c, x, k, m, q, minute, sent):
     _, close, left, _ = x
     f = k.at([minute], left).iloc[0]
-    bid, ask, strike = float(m.get("yes_bid_dollars") or 0), float(m.get("yes_ask_dollars") or 0), float(m["floor_strike"])
-    if not f.notna().all() or m.get("status") != "active" or not 0 < bid < ask < 1 or ask - bid > SPREAD + 1e-9:
+    (bid, ask), strike = q or (0.0, 1.0), float(m["floor_strike"])
+    if not f.notna().all() or not 0 < bid < ask < 1 or ask - bid > SPREAD + 1e-9:
         return None
     p = float(k.m[left].above(np.log(strike / f.px) / f.width))
     at = datetime.fromtimestamp(close, ET)
@@ -267,10 +291,8 @@ def compare(n=12):
     for minute in [marks[i] for i in np.linspace(0, len(marks) - 1, n).astype(int)]:
         feed.prepare(minute)
         _, old, strikes, _ = feed.ready
-        for g in feed.api.get("/markets", tickers=",".join(window(c, minute // 900 * 900) for c in GRID))["markets"]:
-            strikes[g["ticker"][2:5]][T(g["open_time"][:19])] = float(g["floor_strike"])
         for c in GRID:
-            bars, iv = old[c] | feed.candles(c, minute), feed.dvol(c, minute)
+            bars, iv = old[c] | feed.candles(c, minute - 17 * 60, minute - 60), feed.dvol(c, minute)
             late = {t: s for t, s in strikes[c].items() if t < minute // 900 * 900}
             for kind, close, left, first in due(minute):
                 for r in m[(m.coin == c) & (m.close == close)].itertuples():
