@@ -6,7 +6,7 @@ An optional, read-only layer that answers questions about this project. It feeds
 | Part | Module | What it does |
 |---|---|---|
 | Search | `search`, `embed` | Splits the README and selected files in `docs/` at headings and finds the passages that answer a question |
-| Tools | `tools` | Five functions that only read: documents, verdicts, one live check, test reports, play money |
+| Tools | `tools` | Seven functions that only read: documents, verdicts, one live check, search over all open markets, live prices of one market, test reports, play money |
 | MCP server | `mcp_server` | Offers the tools to any Model Context Protocol client over standard input and output. No network port |
 | Analyst | `analyst` | LangGraph loop around Claude Opus 5.6 with a number check before the answer is shown |
 

@@ -46,6 +46,9 @@ Working notes that carry decisions and next steps between development sessions. 
 - Self-tuning maker rule (`kalshiquant/maker.py`): audited, scored once on 2026-12-30, **not passed**. Worst-case fills +4.5% (-1.4% to +10.3%), first in line +7.2% (+3.9% to +10.4%), which is a ceiling. Taking the price lost 3.7% over all bets. Its September and October 2026 data is used up. Lead worth following: learned resting orders on player props and game lines during play, tested on live order books.
 - The first weather version 2 evening forecast (2026-12-30 15:00 CST) saved 120 contracts in 20 cities with all eight sources.
 
+- MCP tools since 2026-12-30: `find_markets` (all open events, list shared by `kalshiquant/markets.py`, refreshed hourly on demand in `data/state/markets.json`) and `market_prices` (live). A session must reconnect the server to see new tools.
+- News for every market type, owner's request 2026-12-30, being built by four agents, each owning its own files: `news_wide.py` (matching, price log, forward plan), `news_sources.py` (feeds and terms), `news_posts.py` (public posts), `news_history.py` (test on past data; its final period must not be scored before the results-auditor has checked the code). None of it may change `news.py`, whose test is live, or feed a forecast, verdict or desk before it passes. After the reports: review, audit, start `news_wide run`, update README, log and dashboard.
+
 ## Running in the background
 - `kalshiquant.record`: order books to `data/live`. Stops itself at 5 GB or under 20 GB free. On macOS, a `caffeinate -s` tied to it keeps the computer awake on mains power.
 - `kalshiquant.crypto_live run`: forward test of the frozen crypto formulas. Never trades.

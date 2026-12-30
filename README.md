@@ -112,7 +112,7 @@ Reads public feeds, matches stories to tracked teams and coins, labels injuries 
 | Embeddings | 90% | 0.58 |
 | **BM25 + embeddings (used)** | 80% | 0.49 |
 
-- **MCP server:** gives any MCP client, such as Claude Code, five read-only tools: search the documents, list current trade verdicts, check one contract, read a test report, and see play-money results.
+- **MCP server:** gives any MCP client, such as Claude Code, seven read-only tools: search every open Kalshi market by plain words, read live prices with the order book and latest trades, search the documents, list current trade verdicts, check one contract, read a test report, and see play-money results.
 - **LangGraph analyst:** Claude looks things up with the same tools and writes an answer. A checking step then compares every number of 10 or more, every decimal, percentage and dollar amount with what the tools returned. An unsupported number is sent back once, then flagged to the reader. The checker is tested with a stand-in model; answer quality with Claude has not been measured yet.
 - The assistant explains results. It feeds no forecast, verdict or bet.
 

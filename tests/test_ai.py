@@ -54,6 +54,25 @@ def test_check_trade_says_when_the_dashboard_is_off(monkeypatch):
     assert "not running" in tools.check_trade("X", "yes")
 
 
+def test_market_tools_search_and_price(monkeypatch):
+    e = dict(event="E1", series="S", category="Economics", title="Gas prices in January", sub="", volume24=3, markets=[dict(ticker="E1-A", name="Above 3", bid=.4, ask=.45, volume24=3, closes="x")])
+    monkeypatch.setattr(tools.markets, "universe", lambda info: dict(ts=0, events=[e]))
+    r = json.loads(tools.find_markets("gas january"))
+    assert r["open_events"] == 1 and r["matches"][0]["busiest"][0]["ticker"] == "E1-A"
+
+    class Api:
+        def __init__(self, rate): pass
+        def get(self, path, **p):
+            return {"/markets/E1-A": dict(market=dict(ticker="E1-A", title="Gas", yes_bid_dollars="0.4000", yes_ask_dollars="0.4500", status="active")),
+                    "/markets/E1-A/orderbook": dict(orderbook_fp=dict(yes_dollars=[["0.3900", "5"], ["0.4000", "7"]], no_dollars=None)),
+                    "/events/E1": dict(event=dict(title="Gas", markets=[dict(ticker="E1-A", status="active")]))}.get(path)
+    monkeypatch.setattr(tools, "Kalshi", Api)
+    r = json.loads(tools.market_prices(" e1-a "))
+    assert (r["bid"], r["ask"]) == (.4, .45) and r["yes_bids"][0] == ["0.4000", "7"] and r["no_bids"] == []
+    assert json.loads(tools.market_prices("E1"))["contracts"][0]["ticker"] == "E1-A"
+    assert "error" in json.loads(tools.market_prices("NOPE")) and "error" in json.loads(tools.market_prices("../series"))
+
+
 # ---------- needs the optional packages
 def fake(*replies):
     pytest.importorskip("langgraph")
