@@ -16,6 +16,8 @@ LEARN, CHECK, FINAL, END = "2026-05-01", "2026-08-01", "2026-09-01", "2026-11-01
 WEATHER_END = "2026-10-01"  # later days are the weather model's locked final period
 EDGES = [.02, .10, .30, .50, .70, .90, .98]
 SWEEP, MIN_EVENTS, SAFETY, QTY = 600, 50, 1.0, 100
+MONDAY = pd.Timestamp("2026-04-20", tz="UTC").timestamp()
+HALF_FEE = pd.Timestamp("2026-08-07T05:00:00Z").timestamp()
 VARIANTS = ("maker_worst", "maker_average", "taker")
 MON = {m: i + 1 for i, m in enumerate("JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split())}
 
@@ -120,19 +122,21 @@ def bets_of(m, t):
             continue
         ts, yes = t.ts.to_numpy()[k], t.yes.to_numpy()[k]
         own = 1 - yes if taker_yes else yes  # the maker's side and price
+        i = np.lexsort((-np.round(own, 4), ts))  # one order that hits several bids fills the highest first
+        ts, own, when = ts[i], own[i], ph[k][i]
         run = swept(ts, own)
         for variant, side_yes, price, use in (("maker_worst", not taker_yes, own, run), ("maker_average", not taker_yes, own, run | True),
                                               ("taker", taker_yes, 1 - own, run | True)):
             cell = np.digitize(np.round(price, 4), EDGES)
             ok = use & (cell > 0) & (cell < len(EDGES))
-            for c, p in {(c, p) for c, p in zip(cell[ok], ph[k][ok])}:
-                z = ok & (cell == c) & (ph[k] == p)
-                out.append((variant, m.ticker, m.event_ticker, m.family, "yes" if side_yes else "no", int(c), p, float(price[np.argmax(z)]),
+            for c, p in {(c, p) for c, p in zip(cell[ok], when[ok])}:
+                z = ok & (cell == c) & (when == p)
+                out.append((variant, m.ticker, m.event_ticker, m.family, "yes" if side_yes else "no", int(c), p, float(price[np.argmax(z)]), float(ts[np.argmax(z)]),
                             m.value if side_yes else 1 - m.value, m.close, m.settled))
     return out
 
 
-COLS = ["variant", "ticker", "event", "family", "side", "bucket", "phase", "price", "win", "close", "settled"]
+COLS = ["variant", "ticker", "event", "family", "side", "bucket", "phase", "price", "filled", "win", "close", "settled"]
 CELL = ["family", "side", "bucket", "phase"]
 
 
@@ -151,7 +155,9 @@ def build(family):
 
 def finish(b):
     b = b.copy()
-    b["fee"] = np.where(b.variant == "taker", np.ceil(np.round(7 * QTY * b.price * (1 - b.price), 6)) / 100, 0.0)
+    half = b.family.isin(MLB) & (b.filled >= HALF_FEE)  # Kalshi's public list of fee changes; back to full on 2026-12-14
+    b["fee"] = np.where(b.variant == "taker", np.ceil(np.round(np.where(half, 3.5, 7) * QTY * b.price * (1 - b.price), 6)) / 100, 0.0)
+    b["game"] = b.event.str.split("-", n=1).str[1]  # bets on one game, or one time slot, move together
     b["pnl"] = b.win - b.price - b.fee / QTY
     b["day"] = pd.to_datetime(b.close, unit="s").dt.strftime("%Y-%m-%d")
     return b
@@ -181,18 +187,16 @@ def cells(past):
 
 
 def walk(b, first, last):
-    """Bets of one variant taken week by week. Each week's cells are chosen from markets settled before that Monday."""
-    out, t = [], pd.Timestamp(first, tz="UTC")
-    end = pd.Timestamp(last, tz="UTC")
-    while t < end:
-        nxt = min(end, (t + pd.Timedelta(days=7 - t.weekday())).normalize())
-        monday = (t - pd.Timedelta(days=t.weekday())).timestamp()
-        c = cells(b[b.settled < monday])
+    """Bets on markets closing in the period. A bet's cell is chosen from markets settled before the Monday of the week it was filled in."""
+    lo, hi = (pd.Timestamp(x, tz="UTC").timestamp() for x in (first, last))
+    span = b[(b.close >= lo) & (b.close < hi)]
+    week = (span.filled - MONDAY) // (7 * 86400)
+    out = []
+    for w, g in span.groupby(week):
+        c = cells(b[b.settled < MONDAY + w * 7 * 86400])
         good = c[c.est - SAFETY * c.err > 0]
-        week = b[(b.close >= t.timestamp()) & (b.close < nxt.timestamp())]
-        out.append(week.merge(good[["est"]].reset_index(), on=CELL))
-        t = nxt
-    return pd.concat(out, ignore_index=True)
+        out.append(g.merge(good[["est"]].reset_index(), on=CELL))
+    return pd.concat(out, ignore_index=True) if out else span.assign(est=[])
 
 
 def summary(x, seed=7):
@@ -220,7 +224,7 @@ def score(first, last):
                               for k, r in cells(d[d.settled < pd.Timestamp(first, tz="UTC").timestamp()]).sort_values("est", ascending=False).head(15).iterrows()}}
         if len(w):
             from .luck import luck
-            out[v]["luck"] = luck(w.assign(qty=QTY)[["ticker", "price", "side", "qty", "fee", "event", "win"]], tried=len(VARIANTS))
+            out[v]["luck"] = luck(w.assign(qty=QTY, event=w.game)[["ticker", "price", "side", "qty", "fee", "event", "win"]], tried=len(VARIANTS))
     return out
 
 

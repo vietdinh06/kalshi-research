@@ -40,7 +40,7 @@ def fake(n=4000, edge=.10, seed=0):
     side = r.choice(["yes", "no"], n)
     win = (r.random(n) < np.where(side == "yes", .5 + edge, .47)).astype(float)
     return M.finish(pd.DataFrame(dict(variant="maker_worst", ticker=[f"t{i}" for i in range(n)], event=[f"e{i}" for i in range(n)], family="F", side=side,
-                                      bucket=3, phase="early", price=.5, win=win, close=close, settled=close + 3600)))
+                                      bucket=3, phase="early", price=.5, win=win, close=close, filled=close - 3600, settled=close + 3600)))
 
 
 def test_the_rule_finds_a_real_edge_and_skips_the_other_side():
@@ -87,3 +87,26 @@ def test_fair_prices_show_no_profit():
         g = b[b.variant == v]
         gross = (g.pnl + g.fee / M.QTY).groupby(g.bucket).mean()
         assert gross.max() < top, (v, gross)
+
+
+def test_one_order_through_several_bids_fills_the_highest_first():
+    m = NS(family="KXWTI", ticker="T", event_ticker="E", close=1e6, value=1.0, settled=1e6)
+    for order in ([.42, .45, .40], [.40, .42, .45]):
+        t = pd.DataFrame([("T", 10.0, y, 5.0, False) for y in order], columns=["ticker", "ts", "yes", "count", "taker_yes"])
+        b = pd.DataFrame(M.bets_of(m, t), columns=M.COLS).set_index("variant")
+        assert b.price["maker_worst"] == b.price["maker_average"] == .45 and b.side["maker_worst"] == "yes"
+
+
+def test_a_bet_is_chosen_from_results_before_its_fill():
+    """A market can close weeks after its fill. Results from the weeks between must not choose the bet."""
+    b = fake().assign(filled=lambda d: d.close - 21 * 86400)
+    cut = pd.Timestamp("2026-07-13", tz="UTC").timestamp()  # Monday of the week in which the first of these were filled
+    spoilt = b.assign(pnl=np.where(b.settled >= cut, -b.pnl * 3, b.pnl))
+    first = lambda d: M.walk(d, "2026-08-01", "2026-09-01").pipe(lambda w: w[w.filled < cut + 7 * 86400]).ticker.tolist()
+    assert first(b) and first(b) == first(spoilt)
+
+
+def test_mlb_taker_fee_was_halved_in_august():
+    b = pd.DataFrame(dict(variant="taker", family=["KXMLBHR", "KXMLBHR", "KXWTI"], price=.5, win=1.0, close=1.79e9, event="A-B",
+                          filled=[M.HALF_FEE - 1, M.HALF_FEE, M.HALF_FEE]))
+    assert M.finish(b).fee.tolist() == [1.75, .88, 1.75]

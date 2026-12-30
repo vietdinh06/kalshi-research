@@ -285,3 +285,20 @@ taker fee. Published work on 300,000 Kalshi contracts finds that makers lose far
 | Taker with fees | 19 | -4.5% | -5.4% (-6.0% to -4.8%) |
 
 - Nothing else in the plan changed. The rule, cells and pass mark are as fixed before the data was compared.
+
+### Self-tuning maker rule: audit and corrections, 2026-12-30, still before the final period was looked at
+An independent audit reproduced every August number above and found these faults. All are fixed; the cells, the tuning and the pass mark are unchanged.
+- One large order can hit several bids at the same moment. The code took them in stored order; a real one fills the highest bid first. Tested.
+- 8% of average-case bets were chosen with results that arrived after their fill. The choice now uses the week of the fill.
+- Luck now counts bets on one game, or one time slot, as moving together.
+- Kalshi halved MLB taker fees from 2026-08-07 to 2026-12-14. The taker variant now uses that. No maker fee was found for any of the 14 families.
+- **The average case is not achievable as it stands.** It is the first fill in each price range, so it assumes being first in line. Later fills earned
+  less, and in the audit a trader joining after the first trade lost 2.5% (-3.7% to -1.3%). It is a ceiling, not an estimate.
+
+| August, corrected | Bets | Return | All cells, no choosing |
+|---|---|---|---|
+| Maker, worst case (primary) | 761 | -3.9% (-10.7% to +3.6%) | -1.2% (-2.1% to -0.2%) |
+| Maker, first in line | 4,670 | +2.7% (-1.0% to +6.3%), luck 45% | +2.5% (+1.8% to +3.2%) |
+| Taker with fees | 25 | -3.8% | -4.2% (-4.9% to -3.6%) |
+
+- August gives no evidence that the primary rule works. The final is scored anyway, once, unchanged.
