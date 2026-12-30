@@ -36,6 +36,9 @@ Working notes that carry decisions and next steps between development sessions. 
 - News watchlist (idea from market-pulse-ai): `kalshiquant/news.py` and a News tab. Background information only until its own forward test.
 - Trading desks: one play-money account per market type, `docs/AGENTS.md`. All six run in `kalshiquant.desks` since 2026-12-29 17:12: NFL, crypto, sports, weather, crypto_levels, economics. Restart `desks` whenever a desk module changes.
 - Twenty outside repositories were reviewed for ideas (`docs/repos/`), none used. The scorecard, luck test and look-ahead check are our own code.
+- AI assistant (`kalshiquant/ai/`, `.venv-ai`, design in `docs/experiments/ai.md`): document search, MCP server (`.mcp.json`) and LangGraph analyst. The analyst has never been run against the real Claude API; each question is billed, so ask the owner first. After editing indexed documents, rerun `kalshiquant.ai.search eval` and update the README table.
+- README style, owner's choice: explain how things are built, the methods and their metrics. No table of betting results; those stay in the experiment log. This replaces the "results table" mentioned in `CLAUDE.md`.
+- Weather version 2 (more forecast sources) is in progress. Weather.com is not used: its terms bar automated copying and machine-learning use without written permission.
 - Development tools and why each was accepted or refused: `docs/TOOLING_REVIEW.md`.
 
 ## Running in the background

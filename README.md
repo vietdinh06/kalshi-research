@@ -1,10 +1,8 @@
 # Kalshi research desk
 
-Can public data beat the prices on [Kalshi](https://kalshi.com), a US prediction market, after fees? This project builds forecasting models for sports, crypto, weather and gas prices, tests them on data they have never seen, and tracks them live with play money on a local dashboard.
+A forecasting and research platform for [Kalshi](https://kalshi.com), a US prediction market. It models NFL games and player stats, crypto, weather and other markets, checks each model against the live market price, and runs everything on a local dashboard with play money.
 
-It is a research tool. It uses no account or API key, and it contains no code that can place an order.
-
-**Status, 2026-12-29:** no strategy has shown a proven edge. Three showed a profit in testing that could still be luck, and they are being followed on new data.
+It is a research tool. The forecasting code uses no account or API key, and nothing in it can place an order. No strategy here has shown a proven profit; the [experiment log](docs/EXPERIMENT_LOG.md) records every test.
 
 ## Architecture
 
@@ -30,6 +28,13 @@ flowchart TB
         news["News tracker"]
     end
 
+    subgraph ai["AI assistant: optional, read-only"]
+        direction LR
+        search["Document search<br/>keywords + embeddings"] --> tools["Read-only tools"]
+        tools --> mcp["MCP server"]
+        tools --> agent["LangGraph analyst<br/>Claude + number check"]
+    end
+
     site["Local dashboard<br/>FastAPI, 127.0.0.1 only"]
 
     kalshi --> research
@@ -40,50 +45,78 @@ flowchart TB
     reports --> forecasts
     reports --> verdicts
     live --> site
+    reports --> ai
+    live --> ai
 ```
 
 Research and live use are kept apart. Each rule is scored once on held-out data, and the live programs then apply it unchanged. The NFL models are refitted as new games arrive, as they were in the test. Results of live play-money bets never change a verdict. More detail: [architecture](docs/ARCHITECTURE.md).
 
-**Built with:** Python 3.13, LightGBM, scikit-learn, pandas, FastAPI, SQLite and Parquet. The dashboard is one HTML page with no front-end framework.
+**Built with:** Python 3.13, LightGBM, scikit-learn, pandas, FastAPI, SQLite and Parquet, with LangGraph, LangChain, the Model Context Protocol, ONNX Runtime and Claude in the optional assistant. News sentiment uses FinBERT. The dashboard is one HTML page with no front-end framework.
 
-## Results
+## How it is built
 
-Each test fixes its rules first, then scores held-out data once, using real bid and ask prices and exact fees.
+### NFL player stats
+- **Model:** one LightGBM regressor per stat (Tweedie loss, which suits counts and yards with many zeros).
+- **Inputs:** recent form as exponentially weighted averages, snap and target shares, opponent strength, who is starting at quarterback, and injured teammates. Every input uses earlier games only.
+- **From forecast to probability:** the chance of beating a line comes from past out-of-sample forecasts of similar size, so no bell curve is assumed.
+- **Training:** walk-forward. Models are refitted every four weeks on past games. 17 variants were compared on older seasons before one scoring run on 2025 to 2026 week 9.
+- **Explanations:** exact tree SHAP values show what drives each forecast.
 
-| Market | Held-out bets | Return after fees | Range | Passed |
-|---|--:|--:|--:|---|
-| NFL (7 market types) | 2,458 | -4.3% | -11.0% to +2.9% | No |
-| NBA, NHL, college basketball, soccer (20 types) | 595 | -2.6% | -14.0% to +9.2% | No |
-| Bitcoin, up or down in 15 minutes | 174 | +11.3% | -12.5% to +45.2% | No |
-| Ethereum, up or down in 15 minutes | 466 | -11.8% | -26.5% to +4.9% | No |
-| Bitcoin and Ethereum price levels, hourly and 5 PM | 174 | -3.0% | -22.5% to +20.5% | No |
-| Daily US gas prices | 76 | -0.6% | -17.0% to +15.8% | No |
-| Daily high temperatures, 20 cities | 10 | -4.8% | -46.6% to +33.1% | No |
+| Stat | Player-games | Average miss | Player's recent average | Improvement (95% range) | Largest inputs by SHAP share |
+|---|--:|--:|--:|--:|---|
+| Passing yards, starters | 825 | 58.5 | 63.7 | 8.1% (5.1 to 11.2) | is the starter, recent completions, recent yards |
+| Rushing yards | 7,453 | 7.98 | 8.49 | 6.0% (4.7 to 7.4) | recent carries, recent yards, share of team carries |
+| Receptions | 9,009 | 1.15 | 1.20 | 4.5% (3.7 to 5.3) | recent receptions, recent targets, snaps last game |
+| Receiving yards | 9,009 | 14.76 | 15.36 | 3.9% (3.2 to 4.7) | recent yards, recent targets, snaps last game |
 
-A result passes only if its whole range is above zero. Ranges are 95% for sports, 97.5% for the 15-minute markets and 99% for price levels, gas and temperatures. The temperature rule almost never found a bet, so its return says little.
+### NFL winners, spreads and totals
+- **Model:** weekly ridge-regression ratings of each team's attack and defense, with recent games weighted more and a separate quarterback effect. Past misses give the spread of outcomes.
+- **Metrics:** 63.7% of winners picked over 419 games, against 52.3% for always picking the home team and 66.8% for the closing sportsbook line.
+- **Across all seven NFL market types:** AUC 0.776 on 18,322 contracts one hour before kickoff, against 0.791 for Kalshi's price. Average calibration gap: 1.4 points.
 
-A separate scan of about 148,000 open markets, repeated 25 times over 80 minutes, looked for prices that contradict each other. None left a profit after fees.
+### Crypto
+- **Model:** the closed-form chance that a random walk ends above the strike, adjusted because contracts settle on a 60-second average.
+- **Volatility:** a HAR regression on 15-minute, 1-hour, 6-hour and 24-hour price movement, plus time of day. The hourly and daily price-level models add option-implied volatility and fat-tailed moves.
+- **Metrics, 15-minute direction:** AUC 0.853 for Bitcoin and 0.856 for Ethereum on 12,511 forecasts, against 0.863 and 0.867 for Kalshi's price. Average calibration gap: 2.0 and 2.3 points.
 
-### Forecast accuracy
+### Weather
+- **Model:** NOAA's National Blend forecast for 20 cities, corrected for each station's recent misses with ridge regression. Past misses give the chance of each temperature range.
+- **Metrics:** typical miss of about 2.6°F the evening before. Brier score 0.146, against 0.113 for Kalshi's price (lower is better).
 
-The models beat simple baselines but not the market:
+### Other sports and gas prices
+- **Other sports:** logistic recalibration of the market price for NBA, NHL, college basketball and soccer.
+- **Gas prices:** ridge regression on past prices and a gasoline fund, blended with the market price.
 
-| Forecast | Model | Baseline | Market |
-|---|--:|--:|--:|
-| Starting quarterbacks' passing yards, average miss | 58.5 | 63.7 (recent player average) | not compared |
-| NFL winners picked correctly, 419 games | 63.7% | 52.3% (always the home team) | 66.8% (closing sportsbook line) |
-| NFL contracts one hour before kickoff, AUC | 0.776 | not compared | 0.791 (Kalshi price) |
-| Bitcoin 15-minute direction, AUC | 0.853 | not compared | 0.863 (Kalshi price) |
+### News
+Reads public feeds, matches stories to tracked teams and coins, labels injuries and suspensions by rule, and scores financial headlines with FinBERT. It is background information until its own test on future games is complete.
 
-The NFL rows are the retuned version 2, on games that played no part in building it. A retuned crypto formula showed no confirmed gain. Full tables, ranges and caveats: [accuracy metrics](docs/METRICS.md).
+### AI research assistant
+- **Search:** 40 hand-written questions over the project's own documents. Half chose the method and the other half scored it. The chosen method merges BM25 keyword ranking with bge-small embeddings, which run locally on ONNX Runtime. Embeddings alone did slightly better on the scoring half, but the choice was made on the other half.
 
-## How a result is judged
+| Search method, 20 scoring questions | Right passage in the top 5 | Mean reciprocal rank |
+|---|--:|--:|
+| TF-IDF | 65% | 0.43 |
+| BM25 | 55% | 0.43 |
+| BM25, headings weighted | 70% | 0.46 |
+| Embeddings | 90% | 0.58 |
+| **BM25 + embeddings (used)** | 85% | 0.54 |
 
-1. The plan is written down and committed before prices are compared with outcomes.
-2. Models are fitted on the oldest data, chosen on later data, and scored once on the newest. The scoring commands refuse a second run.
-3. Every forecast is compared with Kalshi's own price, not only with a simple average.
-4. Simulated trades pay the quoted offer plus fees, and ranges come from resampling whole games or time blocks.
-5. Failures and mistakes stay in the [experiment log](docs/EXPERIMENT_LOG.md).
+- **MCP server:** gives any MCP client, such as Claude Code, five read-only tools: search the documents, list current trade verdicts, check one contract, read a test report, and see play-money results.
+- **LangGraph analyst:** Claude looks things up with the same tools and writes an answer. A checking step then compares every number of 10 or more, every decimal, percentage and dollar amount with what the tools returned. An unsupported number is sent back once, then flagged to the reader. The checker is tested with a stand-in model; answer quality with Claude has not been measured yet.
+- The assistant explains results. It feeds no forecast, verdict or bet.
+
+Full tables and caveats: [accuracy metrics](docs/METRICS.md) and [assistant design](docs/experiments/ai.md).
+
+## How models are evaluated
+
+1. **Plan first.** Rules are written down and committed before prices are compared with outcomes.
+2. **Split by time.** Fit on the oldest data, choose on later data, score once on the newest. The scoring commands refuse a second run.
+3. **Compare with the market.** Every forecast is measured against Kalshi's own price as well as a simple baseline.
+4. **Real costs.** Simulated trades pay the quoted offer plus exact fees.
+5. **Honest ranges.** Intervals resample whole games, days or time blocks, and a luck test counts every variant tried.
+6. **Leak checks.** Automated tests change future data and fail if any past forecast moves.
+
+The data behind this: 2.8 million price candles, 56,538 priced NFL contracts and 8,710 crypto windows.
 
 ## Dashboard
 
@@ -94,23 +127,21 @@ Runs at http://127.0.0.1:8765 and is reachable only from the computer it runs on
 | Trades | A verdict on each contract, and a box to check any Kalshi contract | Live |
 | NFL | Likeliest winners, all games, and trades ranked by chance or value, with price charts | Live |
 | Crypto | Bitcoin and Ethereum forecasts against Kalshi's price | Live |
-| Weather | Predicted highs by city against Kalshi's odds | Live. The model lost to Kalshi, so where they differ, trust Kalshi |
+| Weather | Predicted highs by city against Kalshi's odds | Live. Kalshi's price has been the more accurate of the two |
 | Trading desks | A play-money account and chart for each type of market: NFL, crypto, other sports, weather, crypto price levels, gas prices | Live |
 | News | Stories and sentiment for whatever is being tracked | Live. Background only; labels are sometimes wrong |
 | Progress, Signals, Backtest, Repo audit | Build log, raw model output, test results, code reviewed | Live |
 
 Verdicts and the 15-minute crypto forecasts use live order-book prices.
 
-### What the verdicts mean
+### How a trade is rated
 
-- **Good:** the formula made money on at least 100 held-out bets and in every extra check recorded, and the live price still shows the tested edge after fees. Unless it fully passed its test, it is marked "not proven".
-- **Unproven:** a formula likes it, but that formula lost money in testing, or a risk limit blocks the trade.
+Each contract is priced by the model, then compared with the live order book after fees and risk limits.
+
+- **Good:** the formula made money on at least 100 held-out bets and in every extra check recorded, and the live price still shows the tested edge. Anything short of a full pass is marked "not proven", which today is all of them.
+- **Unproven:** a formula likes it, but that formula has not cleared the bar, or a risk limit blocks the trade.
 - **Bad:** expected to lose money after fees.
 - **Unknown:** the price is old or data is missing.
-
-Bitcoin 15-minute, NFL receiving yards and NBA spreads can currently be rated good, all marked "not proven". That bar was set after the results were known, and these are the best few of about 30 rules tried, so luck could explain them.
-
-A likely winner is not automatically a good bet. A team with a 91.5% chance at 92¢ must win 93% of the time to break even on one contract, because the fee is rounded up to 1¢.
 
 ## Quick start
 
@@ -123,6 +154,20 @@ python3.13 -m venv .venv
 .venv/bin/python -m pytest -q tests
 .venv/bin/python -m kalshiquant.server         # dashboard
 ```
+
+Optional AI assistant, in its own environment:
+
+```bash
+python3.13 -m venv .venv-ai
+.venv-ai/bin/pip install --only-binary=:all: -r requirements-ai.lock
+.venv-ai/bin/python -m kalshiquant.ai.embed                  # local search model, 133 MB
+.venv-ai/bin/python -m kalshiquant.ai.search "how is weather tested"
+.venv-ai/bin/python -m kalshiquant.ai.mcp_server             # tools for an MCP client
+ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+.venv-ai/bin/python -m kalshiquant.ai.analyst "Is the weather model any good?"   # billed by Anthropic per question
+```
+
+`.mcp.json` registers the server for Claude Code, which asks before using it. Only the analyst sends anything out: the question and the looked-up project data go to Anthropic.
 
 Downloaded data is not in the repository, so most tabs start empty. Kalshi limits how fast price history can be downloaded, and the full NFL history takes about two hours.
 
@@ -143,6 +188,7 @@ Run each with `.venv/bin/python -m`.
 | `kalshiquant.record` / `record stop` | Records order books for later tests |
 | `kalshiquant.crypto_live run` / `stop` | Logs crypto forecasts before each result is known |
 | `kalshiquant.metrics` | Recalculates the accuracy figures |
+| `kalshiquant.explain` | Recalculates which inputs drive the NFL forecasts |
 
 Background programs do not restart after a reboot.
 
@@ -151,6 +197,7 @@ Background programs do not restart after a reboot.
 | Path | Holds |
 |---|---|
 | `kalshiquant/` | Data collection, models, tests of each market, live programs and the web server |
+| `kalshiquant/ai/` | Document search, read-only tools, MCP server and LangGraph analyst |
 | `web/` | The dashboard page |
 | `reports/` | Final results and frozen model settings |
 | `tests/` | Automated tests, including checks for look-ahead and order-placing code |
@@ -159,7 +206,7 @@ Background programs do not restart after a reboot.
 
 ## Safety
 
-- The Kalshi client can only read public market data. No login or key is used.
+- The Kalshi client can only read public market data. No Kalshi login or key is used.
 - A test fails if order-placing code is added anywhere in `kalshiquant/`.
 - Live trading is out of scope. It would need explicit approval and a separate security review.
 - Reviews have found no critical problems, which is not proof of safety. Open items are in the [security review](docs/SECURITY_REVIEW.md).
@@ -172,6 +219,7 @@ Background programs do not restart after a reboot.
 | [Architecture](docs/ARCHITECTURE.md) and [data dictionary](docs/DATA_DICTIONARY.md) | How the parts fit together |
 | [Accuracy metrics](docs/METRICS.md) | How good the forecasts are |
 | [Model validation](docs/MODEL_VALIDATION.md) | How the tests are judged |
+| [AI assistant](docs/experiments/ai.md) | Design, search scores and limits |
 | [Risk policy](docs/RISK_POLICY.md) | Limits on the strict paper account |
 | [Research](docs/RESEARCH.md) and [roadmap](docs/ROADMAP.md) | Sources and what comes next |
 | [Repository audit](docs/REPOSITORY_AUDIT.md) | Outside code that was reviewed, and why none of it runs here |

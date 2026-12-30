@@ -43,6 +43,9 @@ flowchart LR
 - `record` saves order books, and `nfl_track` logs NFL forecasts before kickoff. Both collect evidence for later tests and feed no verdict.
 - The strict paper account (`paper`) trades only types that fully passed and were checked independently. None has.
 
+## AI assistant
+Optional, in its own environment (`.venv-ai`). `kalshiquant/ai/` reads documents, reports and `data/state`, and asks the dashboard for live checks. It writes only its own search cache and nothing depends on it. Design and limits: [AI assistant](experiments/ai.md).
+
 ## Storage
 Parquet for history, SQLite for the strict paper account, append-only JSON lines for live forecasts and play-money bets, JSON for current state. No database server or containers: nothing here needs them yet.
 
@@ -51,8 +54,9 @@ Parquet for history, SQLite for the strict paper account, append-only JSON lines
 |---|---|
 | Stolen exchange key | No code reads keys or sends orders. Key-like files are ignored by git |
 | Malicious repository or package | No code from the reviewed trading repositories runs. Python packages come from pinned PyPI wheels |
-| Poisoned data file | No pickles are loaded. The one outside model, FinBERT for news sentiment, is a safetensors file checked against a recorded checksum |
+| Poisoned data file | No pickles are loaded. The two outside models, FinBERT (safetensors) and bge-small (ONNX), are checked against recorded checksums |
 | Dashboard exposure | Bound to 127.0.0.1, checks the host name, and inserts outside text without HTML |
+| AI assistant misled by outside text | Its tools are read-only, contract titles are marked as data, and numbers without a source are flagged |
 | Model gone wrong | Fixed limits in `risk.py`, a stale-price check, and a 10% drawdown halt on the strict account |
 
 ## Known limits

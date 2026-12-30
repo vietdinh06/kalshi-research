@@ -20,5 +20,6 @@ id_rsa*
 id_ed25519*
 *credentials*.json
 .venv-nlp/
+.venv-ai/
 # this computer only
 .claude/settings.local.json

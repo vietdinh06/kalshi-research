@@ -1,0 +1,145 @@
+{
+ "passages": 170,
+ "used": "both",
+ "methods": {
+  "tfidf": {
+   "choose": {
+    "questions": 20,
+    "mrr": 0.4446825396825397,
+    "top1": 0.25,
+    "top3": 0.6,
+    "top5": 0.75,
+    "missed": [
+     "How much did the football backtest lose on games it had never seen?",
+     "What happens to stake size after losing bets?",
+     "How do I start the dashboard?",
+     "How well calibrated are the ethereum chances?",
+     "What are the weaknesses of the weather forecast?"
+    ]
+   },
+   "score": {
+    "questions": 20,
+    "mrr": 0.4258735592364625,
+    "top1": 0.25,
+    "top3": 0.5,
+    "top5": 0.65,
+    "missed": [
+     "Are there risk-free combinations of contracts on Kalshi?",
+     "How did the gas price strategy do?",
+     "Does this software ever place a real order?",
+     "What was wrong with the first NFL model?",
+     "How does the project stop itself from tuning on the test data?",
+     "What do the background programs write to disk?",
+     "When does the paper account stop trading because of losses?"
+    ]
+   }
+  },
+  "bm25": {
+   "choose": {
+    "questions": 20,
+    "mrr": 0.5024284049284049,
+    "top1": 0.25,
+    "top3": 0.7,
+    "top5": 0.8,
+    "missed": [
+     "How much did the football backtest lose on games it had never seen?",
+     "What happens to stake size after losing bets?",
+     "How far apart in time are the recorded order books?",
+     "What are the weaknesses of the weather forecast?"
+    ]
+   },
+   "score": {
+    "questions": 20,
+    "mrr": 0.4334821328622178,
+    "top1": 0.3,
+    "top3": 0.5,
+    "top5": 0.55,
+    "missed": [
+     "How old are the prices in Kalshi's market list?",
+     "Are there risk-free combinations of contracts on Kalshi?",
+     "How did the gas price strategy do?",
+     "How many bets does the play-money account place on one contract?",
+     "Does this software ever place a real order?",
+     "What was wrong with the first NFL model?",
+     "How does the project stop itself from tuning on the test data?",
+     "What do the background programs write to disk?",
+     "When does the paper account stop trading because of losses?"
+    ]
+   }
+  },
+  "bm25 + headings": {
+   "choose": {
+    "questions": 20,
+    "mrr": 0.6658143939393939,
+    "top1": 0.5,
+    "top3": 0.8,
+    "top5": 0.85,
+    "missed": [
+     "How much did the football backtest lose on games it had never seen?",
+     "How far apart in time are the recorded order books?",
+     "What are the weaknesses of the weather forecast?"
+    ]
+   },
+   "score": {
+    "questions": 20,
+    "mrr": 0.45584110334110334,
+    "top1": 0.3,
+    "top3": 0.5,
+    "top5": 0.7,
+    "missed": [
+     "How old are the prices in Kalshi's market list?",
+     "Are there risk-free combinations of contracts on Kalshi?",
+     "How did the gas price strategy do?",
+     "Does this software ever place a real order?",
+     "How does the project stop itself from tuning on the test data?",
+     "When does the paper account stop trading because of losses?"
+    ]
+   }
+  },
+  "meaning": {
+   "choose": {
+    "questions": 20,
+    "mrr": 0.7116666666666667,
+    "top1": 0.55,
+    "top3": 0.8,
+    "top5": 1.0,
+    "missed": []
+   },
+   "score": {
+    "questions": 20,
+    "mrr": 0.5771271929824561,
+    "top1": 0.4,
+    "top3": 0.7,
+    "top5": 0.9,
+    "missed": [
+     "Can a player with no offensive snaps get a forecast?",
+     "How does the project stop itself from tuning on the test data?"
+    ]
+   }
+  },
+  "both": {
+   "choose": {
+    "questions": 20,
+    "mrr": 0.8716666666666667,
+    "top1": 0.8,
+    "top3": 0.95,
+    "top5": 0.95,
+    "missed": [
+     "What are the weaknesses of the weather forecast?"
+    ]
+   },
+   "score": {
+    "questions": 20,
+    "mrr": 0.5390359477124183,
+    "top1": 0.3,
+    "top3": 0.7,
+    "top5": 0.85,
+    "missed": [
+     "How did the gas price strategy do?",
+     "Does this software ever place a real order?",
+     "How does the project stop itself from tuning on the test data?"
+    ]
+   }
+  }
+ }
+}

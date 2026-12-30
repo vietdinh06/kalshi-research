@@ -44,6 +44,19 @@ Counting backup quarterbacks, passing yards look 21.9% better than the baseline.
 - **Winners, 419 games:** version 2 63.7%, old ratings 61.3%, home team 52.3%, closing sportsbook line 66.8%.
 - **Chances on 18,322 Kalshi contracts, one hour before kickoff:** AUC 0.776 against Kalshi's 0.791. Brier error 0.8% lower than the old model (0.2 to 1.4) and 3.2% higher than Kalshi (2.3 to 4.1). Calibration gap 1.4 points.
 
+### What drives the version 2 player forecasts
+Exact tree SHAP values from LightGBM, for models fitted before 2025 and explained on the player-games above (all quarterbacks, not only starters). Rerun with `python -m kalshiquant.explain`.
+Share means the part of all movement away from the average forecast that one input causes. It shows what the model uses, not what causes the result.
+
+| Stat | Player-games | Largest inputs |
+|---|--:|---|
+| Receptions | 9,009 | `receptions_s` 20%, `targets_s` 11%, `offense_pct_1` 10%, `tgt_sh_s` 5%, `tgt_rk` 4%, `receptions_l` 4% |
+| Receiving yards | 9,009 | `receiving_yards_s` 14%, `targets_s` 10%, `offense_pct_1` 9%, `tgt_sh_s` 7%, `al_recyds` 5%, `receiving_yards_l` 5% |
+| Rushing yards | 7,453 | `carries_l` 16%, `rushing_yards_s` 12%, `car_sh_l` 10%, `carries_s` 9%, `car_sh_s` 8%, `rushing_yards_l` 7% |
+| Passing yards | 1,017 | `starter` 43%, `completions_s` 9%, `passing_yards_s` 7%, `qstarts` 4%, `offense_pct_s` 4%, `qb_same` 3% |
+
+Endings: `_s` and `_l` are shorter and longer recent averages, `_1` is the last game, `_sh` a share of the team. `starter` leads for passing yards because the model is told who starts.
+
 ## Retuned crypto formula, December 6 to 15
 AUC 0.863 for Bitcoin and 0.873 for Ethereum, on 4,750 forecasts each. The old formula scored the same to three decimals on those days, so this is an easier period, not a better model.
 
