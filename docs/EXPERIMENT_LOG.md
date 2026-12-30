@@ -250,3 +250,23 @@ Describes already-scored periods only; selects nothing. Old figures reproduced e
   the local office forecasts and older guidance added almost nothing beyond the others. No bets were scored, so there is no luck figure; 16 variants were tried.
 - **Refitted before any live row:** NOAA ended NAM guidance on 2026-11-03. The running model is fitted without it, same variants and dates: 4.2% and 8.4% better than version 1, 5.5% and 7.3% worse than Kalshi.
 - **Fixed before scoring:** about 1% of local office highs were read onto the wrong day.
+
+## Self-tuning maker rule: plan fixed on 2026-12-30, before any of these trades were compared with outcomes
+Question: can resting orders beat Kalshi's prices where taking the listed price could not? Every finished test here took the listed price and paid the
+taker fee. Published work on 300,000 Kalshi contracts finds that makers lose far less than takers, and that cheap contracts are overpriced
+([Bürgi, Deng and Whelan](https://www.ucd.ie/economics/t4media/WP2025_19.pdf)). This tests it on newer data, with a rule that re-tunes itself.
+
+- **Data:** Kalshi's public trade records, which name the taker's side. A random (hash-based) daily sample of settled markets in 14 families that charge
+  makers no fee: nine MLB types, SOL, XRP and DOGE 15-minute, WTI oil, and daily high temperature in 20 cities. The first 13 were never compared with outcomes
+  here. Temperature uses only days up to 2026-09-30; its locked final period is not touched. Block trades are dropped.
+- **Periods by closing date:** learning 2026-05-01 to 07-31; check of the pipeline 08-01 to 08-31; final 09-01 to 10-31, scored once.
+- **Cells:** family x maker's side (yes, no) x maker's price (2-10, 10-30, 30-50, 50-70, 70-90, 90-98 cents) x phase. Phase is known in advance: before or
+  after the scheduled start (MLB), and time to the scheduled close (others).
+- **Self-tuning:** every Monday 00:00 UTC, average profit per cell is re-estimated from markets already settled, pulled toward the overall average by how noisy
+  it is, and the rule quotes the next week only in cells with at least 50 events whose estimate is above zero by one standard error. Nothing is chosen by hand.
+- **Fills, two assumptions.** Average case: a share of every trade in the cell. Worst case: filled only when a trade goes through our price within 10 minutes,
+  which is what the back of the queue gets. The worst case is used for learning too, and it is the one that must pass.
+- **One bet** is 100 contracts per market and cell at the average fill price. Three variants: maker worst case (primary), maker average case, and the same
+  self-tuning applied to takers with fees.
+- **Pass:** at least 100 final bets, 95% range of the return above zero (resampling whole days), and luck below 5% after counting three variants. A pass would
+  still need a forward test on live order books, because trade records cannot show our own effect on the queue.
