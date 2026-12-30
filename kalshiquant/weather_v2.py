@@ -784,7 +784,7 @@ def run():
         n, why = 0, ""
         try:
             now, (t, when, day) = time.time(), upcoming(time.time())
-            if (t, "slow") not in ready and (t - now <= PREP_S or not ready):  # at the start too, to fill the history
+            if (t, "slow") not in ready and t - now <= PREP_S:  # not at every start: Iowa stops answering after a few full downloads in an hour
                 ready[t, "slow"] = 1
                 inputs.slow(when, day, max(t - FINAL_S, now + 60))
             elif 0 < t - now <= FINAL_S and (t, "late") not in ready:

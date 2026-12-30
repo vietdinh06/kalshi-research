@@ -410,7 +410,26 @@ def test_past_highs_are_never_downloaded_at_the_decision(monkeypatch, tmp_path):
     x.slow("evening", DAY, T - V.FINAL_S)
     x.late("evening", DAY, T - 20)
     n, now[0] = len(asked), T + 5.0
-    monkeypatch.setattr(x, "bulletins", lambda when, days: pd.DataFrame([(when, str(d), s, 80.0, 2.0, V.decision(when, d) - 60) for d in days for s in V.STATIONS],
-                                                                       columns="when day station f sd posted".split()))
+    nbm = pd.DataFrame([(w, str(d), s, 80.0, 2.0, V.decision(w, d) - 60) for w in W.WHEN for d in W.days(DAY - dt.timedelta(40), DAY) for s in V.STATIONS],
+                       columns="when day station f sd posted".split())
+    nbm.to_parquet(tmp_path / "nbm.parquet")
+    monkeypatch.setattr(W, "DIR", tmp_path)
     t = x.table("evening", DAY)
     assert n == 2 and len(asked) == n and len(t) == 20 and (t.n_nbm == 30).all()
+
+
+def test_starting_early_downloads_nothing(monkeypatch):
+    """The first download is an hour before a decision, however often the log is restarted."""
+    now, seen = [float(T - 3 * 3600)], []
+    monkeypatch.setattr(V, "time", SimpleNamespace(time=lambda: now[0], strftime=time.strftime, gmtime=time.gmtime))
+    inputs = SimpleNamespace(slow=lambda *a: seen.append(("slow", now[0])), late=lambda *a: seen.append(("late", now[0])), save=lambda: None)
+    monkeypatch.setattr(V, "start_live", lambda: (inputs, {}, "x"))
+    monkeypatch.setattr(V, "Log", lambda p: SimpleNamespace(done=set()))
+    monkeypatch.setattr(V, "step", lambda *a: (seen.append(("step", now[0])), V.stop.set(), (0, ""))[2])
+    monkeypatch.setattr(V.stop, "wait", lambda s=0: now.__setitem__(0, now[0] + s))
+    try:
+        V.run()
+    finally:
+        V.stop.clear()
+    assert [k for k, _ in seen] == ["slow", "late", "step"]
+    assert abs(seen[0][1] - (T - V.PREP_S)) <= V.TICK and abs(seen[1][1] - (T - V.FINAL_S)) <= V.TICK and T <= seen[2][1] <= T + V.TICK
