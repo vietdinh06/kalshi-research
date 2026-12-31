@@ -116,7 +116,7 @@ Reads public feeds, matches stories to tracked teams and coins, labels injuries 
 |---|--:|--:|
 | TF-IDF | 60% | 0.28 |
 | BM25 | 50% | 0.32 |
-| BM25, headings weighted | 60% | 0.35 |
+| BM25, headings weighted | 55% | 0.36 |
 | Embeddings | 80% | 0.51 |
 | **BM25 + embeddings (used)** | 80% | 0.43 |
 
