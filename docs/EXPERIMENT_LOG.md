@@ -326,3 +326,16 @@ An independent audit reproduced every August number above and found these faults
 - Rule: if the midpoint moves at least 3 cents from 60 minutes before a story to 5 minutes after, follow it: buy at the 15-minute offer, sell at the bid after 24 hours, taker fees on both.
 - Read once, at 200 finished trades in 40 series or on 2027-06-30. Pass: low end of a 99% range, resampled by series, above zero. Variants tried: 1.
 - Audited before the start: no look-ahead, no false profit on fair simulated prices, faults fixed. Links wrong or doubtful: 13%. Details: `docs/experiments/news_wide.md`.
+
+### News on past data, choosing period scored 2026-12-31: failed
+- Question: after a burst of headlines about an event, does a price that has just moved at least 3 cents keep moving by more than the costs? Plan, corrections and two audits came before any
+  result: `docs/experiments/news_history.md`. Code and plan committed as 1240bc5 before scoring. Output: `reports/news_history_choose.json`.
+- Primary rule, 4 July to 30 August 2026: 998 trades, 356 events, 240 series. Return after costs -9.9% (99% range -12.1% to -7.7%).
+- Before spread and fees the trades lost 0.7 cents a contract, and costs took about 5 more. So this is not a good signal eaten by fees: there was no follow-through to begin with.
+- Against equal moves with no news (1,680 trades, -10.9%): +0.2 cents a contract (95% range -0.9 to +1.4), so no difference was found.
+- The other three variants also lost: exit after 4 hours -9.6%, moves of 5 cents or more -10.7%, betting against the move -9.2%. Variants tried: 4. Luck figures 0.999 and 1.0.
+- Decision: the final period (1 September to 15 December 2026) is not scored and its prices were not downloaded. The rule can no longer pass, because a pass needs a positive choosing period,
+  and unread data is worth more to a new idea. It stays reserved for one.
+- Limits: about a third of the matches were on the wrong subject, the headline list runs minutes behind the news, and only politics, elections, economics, entertainment and science were covered.
+  It does not rule out faster reading, or judging what a story means instead of following the price.
+- The live test in `docs/experiments/news_wide.md` uses a similar rule and goes on unchanged. This result makes a pass there less likely.
