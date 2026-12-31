@@ -321,3 +321,8 @@ An independent audit reproduced every August number above and found these faults
 - By owner request, a separate account bets version 2's own chance when it beats the price by more than 5 cents after fees, in the 15 minutes after each
   decision (21:00 and 15:00 UTC). Half Kelly, at most 2% of the account per city and day. Fills use the live order book.
 - Expected to lose: on validation version 2 had more error than Kalshi's price. This is a display, not a test, and it changes nothing in the forecast log.
+
+### News on every kind of market, forward test fixed 2026-12-30 before its first priced story
+- Rule: if the midpoint moves at least 3 cents from 60 minutes before a story to 5 minutes after, follow it: buy at the 15-minute offer, sell at the bid after 24 hours, taker fees on both.
+- Read once, at 200 finished trades in 40 series or on 2027-06-30. Pass: low end of a 99% range, resampled by series, above zero. Variants tried: 1.
+- Audited before the start: no look-ahead, no false profit on fair simulated prices, faults fixed. Links wrong or doubtful: 13%. Details: `docs/experiments/news_wide.md`.

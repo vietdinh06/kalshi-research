@@ -1,31 +1,35 @@
 {
- "passages": 182,
+ "passages": 222,
  "used": "both",
  "methods": {
   "tfidf": {
    "choose": {
     "questions": 20,
-    "mrr": 0.4542750677506775,
-    "top1": 0.25,
-    "top3": 0.6,
-    "top5": 0.8,
-    "missed": [
-     "How much did the football backtest lose on games it had never seen?",
-     "What happens to stake size after losing bets?",
-     "How do I start the dashboard?",
-     "What are the weaknesses of the weather forecast?"
-    ]
-   },
-   "score": {
-    "questions": 20,
-    "mrr": 0.38860021438509806,
+    "mrr": 0.40923232795573217,
     "top1": 0.2,
     "top3": 0.5,
     "top5": 0.6,
     "missed": [
+     "How much did the football backtest lose on games it had never seen?",
+     "Which station decides New York's daily high?",
+     "What happens to stake size after losing bets?",
+     "Which hockey and soccer markets does the sports desk cover?",
+     "How do I start the dashboard?",
+     "What are the weaknesses of the weather forecast?",
+     "Which news websites are read, and are we allowed to?",
+     "Is there a plan to test election markets?"
+    ]
+   },
+   "score": {
+    "questions": 20,
+    "mrr": 0.325941943507733,
+    "top1": 0.15,
+    "top3": 0.4,
+    "top5": 0.6,
+    "missed": [
      "Are there risk-free combinations of contracts on Kalshi?",
      "How did the gas price strategy do?",
-     "How many bets does the play-money account place on one contract?",
+     "What did the research say about people who post offers instead of taking them?",
      "Does this software ever place a real order?",
      "What was wrong with the first NFL model?",
      "How does the project stop itself from tuning on the test data?",
@@ -37,23 +41,26 @@
   "bm25": {
    "choose": {
     "questions": 20,
-    "mrr": 0.4925555555555555,
-    "top1": 0.25,
-    "top3": 0.7,
-    "top5": 0.8,
+    "mrr": 0.3961269841269841,
+    "top1": 0.15,
+    "top3": 0.6,
+    "top5": 0.65,
     "missed": [
      "How much did the football backtest lose on games it had never seen?",
      "What happens to stake size after losing bets?",
+     "Which hockey and soccer markets does the sports desk cover?",
      "How far apart in time are the recorded order books?",
-     "What are the weaknesses of the weather forecast?"
+     "What are the weaknesses of the weather forecast?",
+     "Which news websites are read, and are we allowed to?",
+     "Is there a plan to test election markets?"
     ]
    },
    "score": {
     "questions": 20,
-    "mrr": 0.4268038418696314,
-    "top1": 0.3,
-    "top3": 0.45,
-    "top5": 0.55,
+    "mrr": 0.3683923012091049,
+    "top1": 0.25,
+    "top3": 0.35,
+    "top5": 0.5,
     "missed": [
      "How old are the prices in Kalshi's market list?",
      "Are there risk-free combinations of contracts on Kalshi?",
@@ -63,6 +70,7 @@
      "What was wrong with the first NFL model?",
      "How does the project stop itself from tuning on the test data?",
      "What do the background programs write to disk?",
+     "What fee is charged on each simulated bet?",
      "When does the paper account stop trading because of losses?"
     ]
    }
@@ -70,30 +78,33 @@
   "bm25 + headings": {
    "choose": {
     "questions": 20,
-    "mrr": 0.6475480769230769,
-    "top1": 0.45,
-    "top3": 0.8,
-    "top5": 0.85,
+    "mrr": 0.5654967320261438,
+    "top1": 0.4,
+    "top3": 0.65,
+    "top5": 0.75,
     "missed": [
      "How much did the football backtest lose on games it had never seen?",
      "How far apart in time are the recorded order books?",
-     "What are the weaknesses of the weather forecast?"
+     "What are the weaknesses of the weather forecast?",
+     "Which news websites are read, and are we allowed to?",
+     "Is there a plan to test election markets?"
     ]
    },
    "score": {
     "questions": 20,
-    "mrr": 0.44141458078958073,
-    "top1": 0.3,
-    "top3": 0.45,
-    "top5": 0.6,
+    "mrr": 0.38557056015221336,
+    "top1": 0.25,
+    "top3": 0.4,
+    "top5": 0.55,
     "missed": [
      "Did the weather model beat Kalshi the evening before?",
      "How old are the prices in Kalshi's market list?",
      "Are there risk-free combinations of contracts on Kalshi?",
      "How did the gas price strategy do?",
-     "How many bets does the play-money account place on one contract?",
      "Does this software ever place a real order?",
+     "What was wrong with the first NFL model?",
      "How does the project stop itself from tuning on the test data?",
+     "What do the background programs write to disk?",
      "When does the paper account stop trading because of losses?"
     ]
    }
@@ -101,40 +112,49 @@
   "meaning": {
    "choose": {
     "questions": 20,
-    "mrr": 0.6991666666666666,
-    "top1": 0.55,
-    "top3": 0.75,
-    "top5": 1.0,
-    "missed": []
+    "mrr": 0.5972817460317461,
+    "top1": 0.45,
+    "top3": 0.6,
+    "top5": 0.8,
+    "missed": [
+     "What does it take for a trade to be called good?",
+     "When are news stories compared with prices, and how many games are needed?",
+     "Which news websites are read, and are we allowed to?",
+     "Is there a plan to test election markets?"
+    ]
    },
    "score": {
     "questions": 20,
-    "mrr": 0.576985294117647,
-    "top1": 0.4,
-    "top3": 0.7,
-    "top5": 0.9,
+    "mrr": 0.5227412280701754,
+    "top1": 0.35,
+    "top3": 0.6,
+    "top5": 0.85,
     "missed": [
      "Can a player with no offensive snaps get a forecast?",
-     "How does the project stop itself from tuning on the test data?"
+     "How does the project stop itself from tuning on the test data?",
+     "How often were the headline labels correct?"
     ]
    }
   },
   "both": {
    "choose": {
     "questions": 20,
-    "mrr": 0.8712121212121213,
-    "top1": 0.8,
-    "top3": 0.95,
-    "top5": 0.95,
+    "mrr": 0.6901010101010101,
+    "top1": 0.55,
+    "top3": 0.8,
+    "top5": 0.8,
     "missed": [
-     "What are the weaknesses of the weather forecast?"
+     "When are news stories compared with prices, and how many games are needed?",
+     "What are the weaknesses of the weather forecast?",
+     "Which news websites are read, and are we allowed to?",
+     "Is there a plan to test election markets?"
     ]
    },
    "score": {
     "questions": 20,
-    "mrr": 0.48722222222222217,
-    "top1": 0.25,
-    "top3": 0.7,
+    "mrr": 0.4448611111111111,
+    "top1": 0.2,
+    "top3": 0.6,
     "top5": 0.8,
     "missed": [
      "Are there risk-free combinations of contracts on Kalshi?",

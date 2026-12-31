@@ -37,6 +37,7 @@ flowchart LR
     desks --> state
     scorecard --> state
     news["news"] --> state
+    wide["news_wide"] --> state
     state --> server["server<br/>dashboard"]
 ```
 

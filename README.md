@@ -99,6 +99,13 @@ Research and live use are kept apart. Each rule is scored once on held-out data,
 - **Gas prices:** ridge regression on past prices and a gasoline fund, blended with the market price.
 
 ### News
+
+A second reader covers every kind of open Kalshi market: elections, economics, entertainment, technology and more.
+- **Sources:** GDELT's worldwide headline list, 40 official and publisher feeds, 77 confirmed newsroom and agency accounts on Bluesky, and Hacker News. The terms of each were checked first.
+- **Matching:** written rules link a headline to a market, favouring few, correct links. Two hand checks each found 13% wrong or doubtful (10 of 77 and 14 of 104).
+- **Forward test, fixed in advance:** when a price moves at least 3 cents around a story, follow the move for 24 hours, with all fees and spreads paid. It is scored once, and no forecast or bet uses the news before that.
+
+The first reader follows sports and crypto in more detail.
 Reads public feeds, matches stories to tracked teams and coins, labels injuries and suspensions by rule, and scores financial headlines with FinBERT. It is background information until its own test on future games is complete.
 
 ### AI research assistant
@@ -106,11 +113,11 @@ Reads public feeds, matches stories to tracked teams and coins, labels injuries 
 
 | Search method, 20 scoring questions | Right passage in the top 5 | Mean reciprocal rank |
 |---|--:|--:|
-| TF-IDF | 60% | 0.39 |
-| BM25 | 55% | 0.43 |
-| BM25, headings weighted | 60% | 0.44 |
-| Embeddings | 90% | 0.58 |
-| **BM25 + embeddings (used)** | 80% | 0.49 |
+| TF-IDF | 60% | 0.33 |
+| BM25 | 50% | 0.37 |
+| BM25, headings weighted | 55% | 0.39 |
+| Embeddings | 85% | 0.52 |
+| **BM25 + embeddings (used)** | 80% | 0.44 |
 
 - **MCP server:** gives any MCP client, such as Claude Code, seven read-only tools: search every open Kalshi market by plain words, read live prices with the order book and latest trades, search the documents, list current trade verdicts, check one contract, read a test report, and see play-money results.
 - **LangGraph analyst:** Claude looks things up with the same tools and writes an answer. A checking step then compares every number of 10 or more, every decimal, percentage and dollar amount with what the tools returned. An unsupported number is sent back once, then flagged to the reader. The checker is tested with a stand-in model; answer quality with Claude has not been measured yet.
@@ -198,6 +205,7 @@ Run each with `.venv/bin/python -m`.
 | `kalshiquant.nfl_track run` / `stop` | Logs old, new and Kalshi NFL chances before each kickoff |
 | `kalshiquant.weather_v2 run` / `stop` | Logs old, new and Kalshi temperature chances twice a day |
 | `kalshiquant.news run` / `stop` | Collects and scores news |
+| `kalshiquant.news_wide run` / `stop` | Collects news and posts for every kind of market, with prices around each story |
 | `kalshiquant.record` / `record stop` | Records order books for later tests |
 | `kalshiquant.crypto_live run` / `stop` | Logs crypto forecasts before each result is known |
 | `kalshiquant.metrics` | Recalculates the accuracy figures |

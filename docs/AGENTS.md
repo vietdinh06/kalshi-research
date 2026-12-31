@@ -15,6 +15,7 @@ Development work is divided among AI coding agents with fixed roles. The main ag
 | repo-review (two) | Reads outside repositories for ideas and risks, never runs them | `docs/repos/<group>.md` |
 | dashboard | The website | `web/`, `kalshiquant/server.py`, `tests/test_server.py` |
 | news-signals | News watchlist, sentiment and its test | `kalshiquant/news.py`, `tests/test_news.py`, `docs/experiments/news.md`, `data/news/`, `data/watchlist.json`, `data/state/news.json` |
+| news-signals | News and posts for every market type, frozen forward test | `kalshiquant/news_wide.py`, `news_sources.py`, `news_posts.py`, their tests and `docs/experiments/news_*.md`, `data/news_wide/`, `data/state/news_wide.json` |
 | market-research | Tests one new market family at a time | its own `kalshiquant/<market>.py`, `tests/test_<market>.py`, `reports/<market>.json`, `data/<market>/` and `docs/experiments/<market>.md` |
 | security-reviewer | Looks for security problems, reports only | `docs/SECURITY_REVIEW.md` |
 | results-auditor | Tries to prove a result or verdict wrong, reports only | nothing |

@@ -47,7 +47,8 @@ Working notes that carry decisions and next steps between development sessions. 
 - The first weather version 2 evening forecast (2026-12-30 15:00 CST) saved 120 contracts in 20 cities with all eight sources.
 
 - MCP tools since 2026-12-30: `find_markets` (all open events, list shared by `kalshiquant/markets.py`, refreshed hourly on demand in `data/state/markets.json`) and `market_prices` (live). A session must reconnect the server to see new tools.
-- News for every market type, owner's request 2026-12-30, being built by four agents, each owning its own files: `news_wide.py` (matching, price log, forward plan), `news_sources.py` (feeds and terms), `news_posts.py` (public posts), `news_history.py` (test on past data; its final period must not be scored before the results-auditor has checked the code). None of it may change `news.py`, whose test is live, or feed a forecast, verdict or desk before it passes. After the reports: review, audit, start `news_wide run`, update README, log and dashboard.
+- News for every market type, owner's request 2026-12-30: `news_wide.py`, `news_sources.py` (40 feeds) and `news_posts.py` (77 Bluesky accounts, Hacker News), audited twice, started 2026-12-30 evening. **Frozen: do not edit these three, `news.py`, `markets.py` or `fees.py` while it runs; every story keeps a hash of them, and more than one hash means the test cannot pass.** Scored once by `news_wide judge` at 200 trades in 40 series or on 2027-06-30. Feeds no forecast, verdict or desk. No page on the dashboard yet.
+- `news_history.py`: the same question on past data, separate agent, still being built. Its final period must not be scored before the results-auditor has checked the code.
 
 ## Running in the background
 - `kalshiquant.record`: order books to `data/live`. Stops itself at 5 GB or under 20 GB free. On macOS, a `caffeinate -s` tied to it keeps the computer awake on mains power.
@@ -56,11 +57,12 @@ Working notes that carry decisions and next steps between development sessions. 
 - `kalshiquant.desks run`: seven play-money accounts; NFL and crypto started 2026-12-29 12:55, under the old `sim run`. `data/sim/*.jsonl` is the record; never edit it.
 - `kalshiquant.nfl_track run`: NFL side-by-side log, first snapshot 2026-12-30 19:15 CST. Needs `verdict run`.
 - `kalshiquant.news run`: news reader, started 2026-12-29. Its one test is judged once at 150 games (`docs/experiments/news.md`). FinBERT's license is non-commercial.
+- `kalshiquant.news_wide run`: news and posts for every market type, prices at 0, 5, 15, 60 minutes and 24 hours. At most 0.3 Kalshi requests a second.
 - `kalshiquant.weather_v2 run`: temperature log for versions 1, 2 and Kalshi, `data/live/weather_v2.jsonl`.
 - `kalshiquant.server`: dashboard. None of these restart after a reboot. Commands are in `CLAUDE.md`; logs are in `data/state/*.log`.
 
 ## Next steps
-1. Check that all eight are running. If not, restart them with `nohup ... >> data/state/<name>.log 2>&1 &`.
+1. Check that all nine are running. If not, restart them with `nohup ... >> data/state/<name>.log 2>&1 &`.
 2. About 2027-01-12: write the resting-order plan in the experiment log, then test it on the recordings plus public trades.
    The 3-second book recordings cannot give an exact queue position, so score a worst and a best case, let only the worst case pass, and drop block trades (`docs/repos/engines.md`).
 3. Crypto forward test: judge once per coin at 1,000 bets. At 1,000 bets only a true edge of about 8-9% is reliably detectable, so a miss does not prove there is none. Do not change `reports/crypto_frozen.json`.
