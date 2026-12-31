@@ -42,16 +42,16 @@ Working notes that carry decisions and next steps between development sessions. 
 - Development tools and why each was accepted or refused: `docs/TOOLING_REVIEW.md`.
 - Data sources: recent Coinbase candles are cached for 5 minutes per address and can be partial, so the crypto levels desk builds the last 3 minutes from trades. Iowa Environmental Mesonet stops answering for minutes after several full downloads in an hour: do not work around it or rehearse weather repeatedly.
 - Reserved, never score early: NFL 2026 week 10 on (already used once), crypto windows from 2026-12-16, weather 2026-10-01 to 12-28.
-- Status 2026-12-30 14:45 CST: all eight programs running, GitHub checks passing for 43acb1a. The first weather version 2 download finished at 14:04 with no errors, covering 20 cities. No good trades.
+- Status 2026-12-31 02:40 CST: all nine programs running on mains power, GitHub checks passing for d488635. No good trades. First weather version 2 decision is due at 15:00 UTC.
 - Self-tuning maker rule (`kalshiquant/maker.py`): audited, scored once on 2026-12-30, **not passed**. Worst-case fills +4.5% (-1.4% to +10.3%), first in line +7.2% (+3.9% to +10.4%), which is a ceiling. Taking the price lost 3.7% over all bets. Its September and October 2026 data is used up. Lead worth following: learned resting orders on player props and game lines during play, tested on live order books.
 - The first weather version 2 evening forecast (2026-12-30 15:00 CST) saved 120 contracts in 20 cities with all eight sources.
 
 - MCP tools since 2026-12-30: `find_markets` (all open events, list shared by `kalshiquant/markets.py`, refreshed hourly on demand in `data/state/markets.json`) and `market_prices` (live). A session must reconnect the server to see new tools.
 - News for every market type, owner's request 2026-12-30: `news_wide.py`, `news_sources.py` (40 feeds) and `news_posts.py` (77 Bluesky accounts, Hacker News), audited twice, started 2026-12-30 evening. **Frozen: do not edit these three, `news.py`, `markets.py` or `fees.py` while it runs; every story keeps a hash of them, and more than one hash means the test cannot pass.** Scored once by `news_wide judge` at 200 trades in 40 series or on 2027-06-30. Feeds no forecast, verdict or desk. No page on the dashboard yet.
-- `news_history.py`: the same question on past data, separate agent, still being built. Its final period must not be scored before the results-auditor has checked the code.
+- `news_history.py`: the same question on past data, separate agent. On 2026-12-31 at 02:40 CST it was downloading the choosing period's minute prices (2,400 of 13,194 requests), and the results-auditor was checking the code. Neither the choosing nor the final period has been scored. The final period must wait for the audit.
 
 ## Running in the background
-- `kalshiquant.record`: order books to `data/live`. Stops itself at 5 GB or under 20 GB free. On macOS, a `caffeinate -s` tied to it keeps the computer awake on mains power.
+- `kalshiquant.record`: order books to `data/live`. Stops itself at 5 GB or under 20 GB free. On macOS, a `caffeinate -s` tied to it keeps the computer awake on mains power. That guard has no effect on battery: closing the lid there puts every program to sleep, as happened several times between 2026-12-30 20:55 and 2026-12-31 02:37 CST. They resume on their own, but quotes and bets due in the gap are late or missing.
 - `kalshiquant.crypto_live run`: forward test of the frozen crypto formulas. Never trades.
 - `kalshiquant.verdict run`: trade verdicts, re-quotes NFL and rescans every 30 minutes. Notifies only for good trades.
 - `kalshiquant.desks run`: seven play-money accounts; NFL and crypto started 2026-12-29 12:55, under the old `sim run`. `data/sim/*.jsonl` is the record; never edit it.
