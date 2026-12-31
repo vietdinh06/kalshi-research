@@ -25,7 +25,7 @@ FRESH, GOOD_S = Limits().quote_age_s, 10    # oldest usable quote, and the oldes
 FIRE_S, SLIP = 30, .01                      # a crypto signal is current this long, and only while the price is this close to the one it saw
 FORECAST_S, KICK_S, DRIFT = 45 * 60, 3 * 3600, .03  # an NFL forecast is void if older, further from kickoff or if the midpoint has moved more
 CYCLE_S, LIST_S, BATCH = 80, 600, 100       # every NFL order book is read about this often, open contracts are listed this often, books per request
-SCAN_S, SCAN_MAX, TICK = 1800, 900, 10
+SCAN_S, SCAN_MAX, RETRY, TICK = 1800, 900, 120, 10
 SPORT_S = 600                               # a sports signal counts for the 10 minutes after its decision time, one hour before the start
 PER_HOUR, CHECKS, MIN_BETS = 3, 5, 100      # alerts an hour, live re-checks a tick, fewest held-out bets a good trade may rest on
 NO_BOOK = "The live order book could not be read, so there is no current price."
@@ -720,7 +720,7 @@ class Board:
         return head, n
 
     def scans(self):
-        """Keep one NFL scan going about every 30 minutes."""
+        """Keep one NFL scan going about every 30 minutes. A failed one is tried again after two."""
         now = time.time()
         if self.scan:
             if self.scan.poll() is None and now - self.scan_ts < SCAN_MAX:
@@ -728,8 +728,10 @@ class Board:
             if self.scan.poll() is None:
                 self.end_scan()
                 print(time.strftime("%F %T"), "scan timed out", flush=True)
+                self.scan_ts = now - SCAN_S + RETRY
             elif self.scan.returncode:
                 print(time.strftime("%F %T"), "scan failed with code", self.scan.returncode, flush=True)
+                self.scan_ts = now - SCAN_S + RETRY
             self.scan = None
         if now - max(self.scan_ts, opps_ts()) < SCAN_S or subprocess.run(["/usr/bin/pgrep", "-f", r"kalshiquant\.scan"], capture_output=True).returncode == 0:
             return

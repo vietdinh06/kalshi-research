@@ -129,17 +129,92 @@ def test_tail_matches_the_old_method_and_is_monotone():
         assert (np.diff(p) <= 0).all() and 0 < p[-1] < p[0] < 1
 
 
-@pytest.mark.skipif(not V.REPORT.exists() or "frozen" not in json.loads(V.REPORT.read_text()), reason="not frozen yet")
-def test_frozen_output(built):
-    z = json.loads(V.REPORT.read_text())["frozen"]
+FROZEN = json.loads(V.REPORT.read_text()).get("frozen", {}) if V.REPORT.exists() else {}
+frozen = pytest.mark.skipif("train" not in FROZEN or not V.TRAIN.exists(), reason="no frozen training rows here")
+
+
+@pytest.fixture(scope="module")
+def saved():
+    return V.frozen_train()
+
+
+def week9(t, s):
+    """The saved inputs of the players whose frozen forecasts are on record."""
+    return V.eligible(t[(t.season == 2026) & (t.week == 9)], s).set_index("gsis_id").loc[list(FROZEN["players"][s])].reset_index()
+
+
+@frozen
+def test_frozen_output(built, saved):
+    z = FROZEN
     assert z["cut"] == list(V.CUT) and z["settings"] == V.SET and z["params"] == V.PARAMS and z["recent"] == V.RECENT
-    g, d = built
-    gm = g[g.wk == 202609].set_index("game_id")
+    gm = built[0][built[0].wk == 202609].set_index("game_id")
     for i, v in z["teams"].items():
         assert [gm.rm[i], gm.rt[i]] == pytest.approx(v, abs=.02)
-    w = d[(d.season == 2026) & (d.week == 9)]
     for s in V.STATS:
-        e = V.eligible(w, s).set_index("gsis_id").loc[list(z["players"][s])].reset_index()
-        assert list(V.frozen_means(d, s, e)) == pytest.approx(list(z["players"][s].values()), rel=.03, abs=.05)
+        assert list(V.frozen_means(s, week9(saved, s), saved)) == pytest.approx(list(z["players"][s].values()), rel=.03, abs=.05)
     if (V.HOME / "past.parquet").exists():
         assert V.digest(pd.read_parquet(V.HOME / "past.parquet")) == z["past"]
+
+
+@frozen
+def test_training_rows_are_all_from_before_the_cut(saved):
+    """Week 9 check inputs come from the same file, so this covers them too."""
+    g = V.load_games(reserved=True)
+    first = g.kick_ts[(g.season == V.CUT[0]) & (g.week >= V.CUT[1])].min()
+    late = set(g.game_id[~V.before_cut(g)])
+    assert V.before_cut(saved).all() and saved.kick_ts.max() < first and not late & set(saved.game_id)
+    assert len(saved) == FROZEN["train_rows"] and not saved.duplicated(["game_id", "gsis_id"]).any()
+
+
+@frozen
+def test_the_second_copy_is_the_same():
+    if not V.SPARE.exists():
+        pytest.skip("no second copy here")
+    assert V.file_digest(V.SPARE) == FROZEN["train_backup_sha256"] == FROZEN["train"]
+
+
+@frozen
+def test_changed_or_missing_training_rows_are_refused(saved, tmp_path, monkeypatch):
+    bad = saved.copy()
+    bad.loc[len(bad) // 2, "receptions"] += 1  # one value in one row
+    bad.to_parquet(tmp_path / "train.parquet")
+    q = pd.DataFrame(dict(series=["KXNFLTOTAL"], game_id=["none"], yes_sub_title=["Over 40.5 points"], floor_strike=[40.5]))
+    monkeypatch.setattr(V, "TRAIN", tmp_path / "train.parquet")
+    for ask in (V.frozen_train, lambda: V.chances(q), lambda: V.frozen_means("rec", saved.head(1))):
+        with pytest.raises(RuntimeError, match="not the frozen file"):
+            ask()
+    monkeypatch.setattr(V, "TRAIN", tmp_path / "gone.parquet")
+    for ask in (V.frozen_train, lambda: V.chances(q)):
+        with pytest.raises(RuntimeError, match="is missing"):
+            ask()
+    assert not (tmp_path / "gone.parquet").exists()  # and nothing was rebuilt
+
+
+@frozen
+def test_nothing_freezes_twice(raw, monkeypatch):
+    with pytest.raises(RuntimeError, match="never replaced"):
+        V.save_train(raw[1])
+    monkeypatch.setattr(V, "everything", lambda: pytest.fail("freeze started to rebuild"))
+    with pytest.raises(SystemExit, match="Already frozen"):
+        V.main("freeze")
+
+
+@frozen
+def test_revised_statistics_no_longer_move_the_trees(saved, built, monkeypatch):
+    """The provider restates old weeks. The same players must get the same forecast from any version of the raw files."""
+    rows = {s: week9(saved, s) for s in V.STATS}
+    before = {s: V.frozen_means(s, rows[s]) for s in V.STATS}
+    d = built[1]
+    revised = spoil(d, (d.season == 2026) & (np.arange(len(d)) % 40 == 0), ["targets_s", "carries_s", "receiving_air_yards_s"])
+    e = V.eligible(revised, "rshyds")  # the old way, refitting on whatever the files say now, does move
+    assert not np.allclose(V.fit(e, "rshyds", e.kick_ts.max() + V.DAY).predict(rows["rshyds"][V.COLS["rshyds"]]), before["rshyds"], rtol=1e-3)
+    read, used = pd.read_parquet, []
+
+    def fake(p, *a, **k):
+        used.append(str(p))
+        x = read(p, *a, **k)
+        return x if str(p) == str(V.TRAIN) else spoil(x, np.ones(len(x), bool), [c for c in V.USE if c in x])
+    monkeypatch.setattr(V.pd, "read_parquet", fake)
+    for s in V.STATS:
+        np.testing.assert_array_equal(V.frozen_means(s, rows[s]), before[s])
+    assert set(used) == {str(V.TRAIN)}

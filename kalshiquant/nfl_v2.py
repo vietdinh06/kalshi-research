@@ -2,9 +2,10 @@
 
 chances(q) adds the frozen version's chance that YES wins to rows like those scan.py prices.
 python -m kalshiquant.nfl_v2 confirm   one-time score on 2025 and 2026 weeks 1 to 9 (refuses to run twice)
-python -m kalshiquant.nfl_v2 freeze    store the past forecasts the frozen version needs, and its fingerprint
+python -m kalshiquant.nfl_v2 freeze    store the training rows and past forecasts the frozen version needs, with fingerprints (refuses to run twice)
 
 The sportsbook line is never an input. Everything learned (weights, trees, sizes of past misses) uses games before CUT only.
+The trees are fitted on saved rows, because the provider revises old statistics and tiny revisions move the trees.
 Later results still update what a team or player has done so far, as they did in testing."""
 import hashlib, json, sys, warnings
 import lightgbm as lgb
@@ -15,6 +16,7 @@ from .names import TEAM
 from .props import ELIG, P
 warnings.filterwarnings("ignore")
 HOME, REPORT, DAY = DATA / "nfl_v2", ROOT / "reports" / "nfl_v2.json", 86400
+TRAIN, SPARE = HOME / "train.parquet", DATA / "nfl_v2_backup" / "train.parquet"  # exact training rows and a second copy; neither is ever rebuilt
 CUT = (2026, 10)  # season and week. Outcomes from here on may not guide anything
 PROP = {"KXNFLREC": "rec", "KXNFLRECYDS": "recyds", "KXNFLRSHYDS": "rshyds", "KXNFLPASSYDS": "passyds"}
 MOVED = {"OAK": "LV", "SD": "LAC", "STL": "LA"}
@@ -307,9 +309,34 @@ def digest(past):
     return hashlib.sha256(past.round(4).to_csv(index=False).encode()).hexdigest()
 
 
-def frozen_means(d, s, rows):
-    """Trees refitted from games before CUT every time: same data, same seed, same trees. No model file is ever loaded."""
-    e = eligible(d[before_cut(d) & ~d.future], s)
+def file_digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def save_train(d):
+    """Write the training rows once, in order, with a second copy. Returns the fingerprint."""
+    if TRAIN.exists() or SPARE.exists():
+        raise RuntimeError("the frozen training rows already exist and are never replaced")
+    cols = list(dict.fromkeys(["game_id", "gsis_id", "season", "week", "kick_ts", "pos", "posn", "n_prev", "starter", *(c for s in STATS for c in COLS[s]), *STATS.values()]))
+    TRAIN.parent.mkdir(parents=True, exist_ok=True)
+    SPARE.parent.mkdir(parents=True, exist_ok=True)
+    d.loc[before_cut(d) & ~d.future, cols].reset_index(drop=True).to_parquet(TRAIN)
+    SPARE.write_bytes(TRAIN.read_bytes())
+    return file_digest(TRAIN)
+
+
+def frozen_train():
+    """The saved training rows. Missing or changed rows stop the program: rebuilding them would quietly give a different model."""
+    if not TRAIN.exists():
+        raise RuntimeError(f"{TRAIN} is missing. Copy it back from {SPARE}. It must not be rebuilt.")
+    if file_digest(TRAIN) != json.loads(REPORT.read_text())["frozen"]["train"]:
+        raise RuntimeError(f"{TRAIN} is not the frozen file. Copy it back from {SPARE}.")
+    return pd.read_parquet(TRAIN)
+
+
+def frozen_means(s, rows, train=None):
+    """Trees refitted from the saved rows every time: same data, same seed, same trees. No model file is ever loaded."""
+    e = eligible(frozen_train() if train is None else train, s)
     return fit(e, s, e.kick_ts.max() + DAY).predict(rows[COLS[s]])
 
 
@@ -331,7 +358,7 @@ def chances(q):
     and v2_why. v2 is empty when version 2 has no tested forecast, for example passing yards of a quarterback not expected to start."""
     from .features import build
     q = q.copy()
-    q["v2"], q["v2_why"] = np.nan, ""
+    q["v2"], q["v2_why"], train = np.nan, "", frozen_train()  # refuses here, before any forecast
     g = teams(load_games(reserved=True))
     left = g[g.game_id.isin(q.game_id) & g.margin.isna()].set_index("game_id")
     miss = Misses(g, np.inf)
@@ -353,7 +380,7 @@ def chances(q):
             s = PROP[series]
             te = eligible(d[d.future & d.game_id.isin(x.game_id)], s)
             te = te[(te.posn != 0) | (te.starter == 1)]
-            look = dict(zip(zip(te.game_id, te.key), zip(frozen_means(d, s, te), te.pos))) if len(te) else {}
+            look = dict(zip(zip(te.game_id, te.key), zip(frozen_means(s, te, train), te.pos))) if len(te) else {}
             x = x.assign(hit=[look.get((a, norm(b.split(":")[0]))) for a, b in zip(x.game_id, x.yes_sub_title)])
             x = x[x.hit.notna()]
             if len(x):
@@ -491,13 +518,16 @@ def main(what):
         c.to_parquet(HOME / "confirm.parquet")
         q[["ticker", "series", "game_id", "wk", "who", "floor_strike", "bid", "ask", "mid", "model", "new", "y"]].to_parquet(HOME / "kalshi.parquet")
     elif what == "freeze":
+        if "frozen" in rep:
+            sys.exit("Already frozen. Freezing again would make a different model and restart the live test.")
         g, d, ws = everything()
         past = pd.concat([e.assign(stat=s, y=e[STATS[s]])[["stat", "game_id", "gsis_id", "kick_ts", "pos", "starter", "mu", "y"]] for s, e in ws.items()], ignore_index=True)
         past.to_parquet(HOME / "past.parquet")
-        w = d[(d.season == 2026) & (d.week == 9)]
-        demo = {s: {k: round(float(v), 3) for k, v in zip(e.gsis_id, frozen_means(d, s, e))} for s in STATS for e in [eligible(w, s).head(8)]}
+        saved = save_train(d)
+        t = pd.read_parquet(TRAIN)
+        demo = {s: {k: round(float(v), 3) for k, v in zip(e.gsis_id, frozen_means(s, e, t))} for s in STATS for e in [eligible(t[(t.season == 2026) & (t.week == 9)], s).head(8)]}
         gm = g[g.wk == 202609]
-        rep["frozen"] = dict(cut=list(CUT), settings=SET, params=PARAMS, recent=RECENT, past=digest(past), players=demo,
+        rep["frozen"] = dict(cut=list(CUT), settings=SET, params=PARAMS, recent=RECENT, past=digest(past), train=saved, players=demo,
                              teams={r.game_id: [round(r.rm, 3), round(r.rt, 3)] for r in gm.itertuples()})
     else:
         sys.exit(__doc__)

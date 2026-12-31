@@ -190,3 +190,20 @@ rows where the starter came from "last starter"; week 18 on its own. That is man
 
 **Known limits:** the log holds only contracts the scanner priced (both sides quoted, at most 10 cents apart). The old chance can be up to 45 minutes older than the quote;
 the new one is computed just before it. Weeks missed while the computer is off are gaps, not filled in later.
+
+---
+# Correction, 2026-12-31: training rows frozen, live count restarted
+The judging plan above is unchanged: same settings, comparison, thresholds and 440 games. No outcome or live result was looked at.
+
+- **Fault:** the trees were refitted at every run from the current nflverse files. This plan assumed old data stays the same, but the provider restated it. At the
+  2026-12-31 05:08 CST refresh, `targets` differed from 29 December in at least 13 player-games and `receiving_air_yards` in at least 30, all in 2026 weeks 1 to 9.
+  Nothing from after the cut leaked in: with all later statistics removed, every week 9 forecast was identical.
+- **Size:** average change in the week 9 expected stat line was 2.0% for receptions, 3.4% for receiving yards, 5.3% for rushing yards and 0.4% for passing yards.
+  Chances moved by 0.3 to 0.7 points on average, 6.6 at most. That is no more than a new random seed causes, but the version code did not change, so it did not name one model.
+  Total points, winner and spread use no trees: total chances moved by at most 0.002 points.
+- **Fix:** the exact training rows are saved in `data/nfl_v2/train.parquet`, with a second copy in `data/nfl_v2_backup/`. Both are outside git; their fingerprint is in
+  `reports/nfl_v2.json`. Missing or changed rows stop the program, and nothing rebuilds them. The rows hold only games before 2026 week 10, week 9 check inputs included.
+  They are the restated data of 31 December, so the week 9 check values are new. The first ones are kept in the report under `frozen_superseded_2026_12_31`.
+- **Restart:** the version code changed from `8ca2278336b1` to `709a28ccb830`, and counting starts with the new one. The 329 rows already logged stay in the file under the old
+  code and are not counted. They were all 24-hour snapshots of one game. **No last-hour row existed, so no primary game was lost.**
+- **Still moves by design:** each player's recent form and each team's rating use the current files, including restated numbers, as they would for anyone forecasting that day.

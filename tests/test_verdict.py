@@ -295,6 +295,9 @@ def test_scans_never_overlap(w, monkeypatch):
     b.scan_ts -= V.SCAN_MAX + 1
     b.scans()  # times out and is stopped; the next one waits its turn
     assert b.scan is None and len(made) == 1
+    b.scan_ts -= V.RETRY + 1
+    b.scans()  # a failed scan is tried again after two minutes, not thirty
+    assert len(made) == 2
 
 
 # ---------- found by the auditor ----------
